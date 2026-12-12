@@ -29,13 +29,17 @@ One `POST` per event, with a JSON body:
     "subject": "Quarterly numbers",
     "received_at": "2026-12-12T15:40:29Z",
     "size_bytes": 18234,
-    "folder": "inbox"
+    "folder": "inbox",
+    "code": "482913"
   }
 }
 ```
 
 `folder` is where the message was filed when it arrived: `inbox`, `archive`,
 `promotions`, `spam` or `trash` (your rules and spam filing have already run).
+
+`code` is a sign-in or verification code found in the message, the same one the dashboard offers to
+copy. It is left out when there is none.
 
 The body of the message is never sent. To read it, call the API with an
 [agent token](AGENT_ACCESS.md) that has `mail:read`:

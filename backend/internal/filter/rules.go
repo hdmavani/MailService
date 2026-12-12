@@ -30,6 +30,7 @@ const (
 	FieldFrom    = "from"    // the From header: its name or address
 	FieldTo      = "to"      // any To or Cc recipient
 	FieldSubject = "subject" // the subject
+	FieldBody    = "body"    // the message's text (HTML reduced to text); contains and doesn't contain only
 
 	OpContains    = "contains"
 	OpNotContains = "not_contains"
@@ -92,6 +93,7 @@ type Message struct {
 	From    string   // the From header as written
 	To      []string // To and Cc recipients as written
 	Subject string
+	Body    string // its text (parser.ArrivalText); "" when it wasn't read
 }
 
 // Outcome is what an account's matching rules add up to
@@ -129,7 +131,7 @@ func (s *RuleStore) clean(ctx context.Context, userID string, in RuleInput) (Rul
 	for _, c := range in.Conditions {
 		c.Value = strings.TrimSpace(c.Value)
 		switch c.Field {
-		case FieldFrom, FieldTo, FieldSubject:
+		case FieldFrom, FieldTo, FieldSubject, FieldBody:
 		default:
 			return r, invalid("unknown field %q", c.Field)
 		}
@@ -137,6 +139,9 @@ func (s *RuleStore) clean(ctx context.Context, userID string, in RuleInput) (Rul
 		case OpContains, OpNotContains, OpIs, OpEndsWith:
 		default:
 			return r, invalid("unknown test %q", c.Op)
+		}
+		if c.Field == FieldBody && c.Op != OpContains && c.Op != OpNotContains {
+			return r, invalid("the body can only be tested with contains or doesn't contain")
 		}
 		if c.Value == "" {
 			return r, invalid("every condition needs a value")
@@ -366,6 +371,17 @@ func (s *RuleStore) Match(ctx context.Context, userID string, m Message) (Outcom
 	return out, nil
 }
 
+// NeedsBody reports whether any of the rule's conditions tests the body, so
+// a caller knows to read the message's text first
+func (r Rule) NeedsBody() bool {
+	for _, c := range r.Conditions {
+		if c.Field == FieldBody {
+			return true
+		}
+	}
+	return false
+}
+
 // Matches reports whether m meets the rule's conditions
 func (r Rule) Matches(m Message) bool {
 	if len(r.Conditions) == 0 {
@@ -395,6 +411,9 @@ func (c Condition) matches(m Message) bool {
 		}
 	case FieldSubject:
 		s := strings.ToLower(strings.TrimSpace(m.Subject))
+		values = []target{{text: s, exact: s}}
+	case FieldBody:
+		s := strings.ToLower(m.Body)
 		values = []target{{text: s, exact: s}}
 	}
 	if c.Op == OpNotContains {

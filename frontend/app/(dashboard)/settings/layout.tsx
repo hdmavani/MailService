@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ban, BookUser, Bot, DatabaseBackup, ListFilter, Webhook, Download, FileText, Globe, PenLine, ShieldCheck, Smartphone, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { Ban, BarChart3, BookUser, Bot, DatabaseBackup, ListFilter, Palette, ShieldBan, Webhook, Download, FileText, Globe, PenLine, ShieldCheck, Smartphone, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/context/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,9 @@ const groups: { label: string; pages: Page[] }[] = [
             { key: "admin", href: "/settings/admin", label: "Accounts", icon: ShieldCheck, title: "Accounts", description: "Create accounts and give each one the addresses it reads. Administrators read every mailbox.", admin: true },
             { key: "domains", href: "/settings/domains", label: "Domains", icon: Globe, title: "Domains", description: "The domains this server receives mail for, and how each one sends.", admin: true },
             { key: "import", href: "/settings/import", label: "Import mail", icon: Download, title: "Import mail", description: "Bring in mail from Resend or from .eml files into any inbox.", admin: true },
+            { key: "stats", href: "/settings/stats", label: "Statistics", icon: BarChart3, title: "Statistics", description: "How many accounts, domains and messages the server has, mail per day, and disk use.", admin: true },
+            { key: "blocklist", href: "/settings/blocklist", label: "Server block list", icon: ShieldBan, title: "Server block list", description: "Senders, subjects and text whose mail goes to Spam for everyone on this server.", admin: true },
+            { key: "branding", href: "/settings/branding", label: "Branding", icon: Palette, title: "Branding", description: "The service’s name, the sign-in picture, and an announcement for everyone.", admin: true },
             { key: "backups", href: "/settings/backups", label: "Backups", icon: DatabaseBackup, title: "Backups", description: "Daily copies of the database, a full download of the server’s mail, and how long trash and spam are kept.", admin: true },
         ],
     },

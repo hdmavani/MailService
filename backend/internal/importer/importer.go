@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/hdmavani/MailService/internal/domain"
@@ -142,7 +143,13 @@ func (im *Importer) Import(ctx context.Context, t Target, raw io.Reader, receive
 		Flags:      []string{},
 		ReceivedAt: ReceivedAt(receivedAt, headers.Date, time.Now()),
 	}
-	filing := im.Filter.File(ctx, owner, filter.Message{From: headers.From, To: headers.To, Subject: headers.Subject}, headers.Header)
+	text := ""
+	if f, err := os.Open(im.Store.Get(stored.FilePath)); err == nil {
+		text = parser.ArrivalText(f)
+		f.Close()
+	}
+	rec.Code = parser.FindCode(headers.Subject, text)
+	filing := im.Filter.File(ctx, owner, filter.Message{From: headers.From, To: headers.To, Subject: headers.Subject, Body: text}, headers.Header)
 	rec.Flags = append(rec.Flags, filing.Flags...)
 	if err := im.Emails.Insert(ctx, rec); err != nil {
 		discard()

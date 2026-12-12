@@ -96,6 +96,7 @@ var migrations = []string{
 	"migrations/000022_search.up.sql",
 	"migrations/000023_rules.up.sql",
 	"migrations/000024_webhooks.up.sql",
+	"migrations/000025_codes_server_blocks.up.sql",
 }
 
 // RunMigrations executes database migrations

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge"
 import { Avatar } from "@/components/ui/Avatar"
 import { TagChip } from "@/components/tags/TagChip"
 import { FavoriteButton } from "./FavoriteButton"
+import { CodeChip } from "./CodeChip"
 
 interface EmailListItemProps {
     email: Email
@@ -62,6 +63,8 @@ export function EmailListItem({ email, folder, showFolder, isSelected, onClick, 
     const tags = (email.tags ?? []).map(byId).filter((t) => t !== undefined)
     // Drafts are replaced each time they are saved, so a star wouldn't last
     const canFavorite = !!onToggleFavorite && folder !== "drafts"
+    // A sign-in code found in it, copied from the list without opening it
+    const code = !outgoing && email.code ? email.code : ""
 
     return (
         // The star is a button of its own, so it sits beside the row's button, not inside it
@@ -101,7 +104,8 @@ export function EmailListItem({ email, folder, showFolder, isSelected, onClick, 
                         </time>
                     </span>
 
-                    <span className={cn("flex items-center gap-2 text-[13px] leading-5", unread ? "text-foreground" : "text-muted-foreground")}>
+                    {/* Leaves room at the end for the code */}
+                    <span className={cn("flex items-center gap-2 text-[13px] leading-5", unread ? "text-foreground" : "text-muted-foreground", code && "pr-24")}>
                         {/* The relay refused or never received it; without this it reads as delivered */}
                         {delivery && <Badge variant={delivery.variant}>{delivery.label}</Badge>}
                         {showFolder && folder !== "inbox" && <Badge variant="outline" className="border-border">{folderNames[folder]}</Badge>}
@@ -122,6 +126,7 @@ export function EmailListItem({ email, folder, showFolder, isSelected, onClick, 
                     </span>
                 </span>
             </button>
+            {code && <CodeChip code={code} className="absolute right-3 top-[30px]" />}
             {canFavorite && (
                 <FavoriteButton
                     on={email.favorite}

@@ -80,7 +80,8 @@ func TestRules(t *testing.T) {
 	// Checks: someone else's tag, no action, bad field, no conditions
 	rule(alice, map[string]any{"conditions": cond("subject", "contains", "x"), "actions": map[string]any{"tag_id": bobsTag.ID}}, http.StatusBadRequest)
 	rule(alice, map[string]any{"conditions": cond("subject", "contains", "x"), "actions": map[string]any{}}, http.StatusBadRequest)
-	rule(alice, map[string]any{"conditions": cond("body", "contains", "x"), "actions": map[string]any{"read": true}}, http.StatusBadRequest)
+	rule(alice, map[string]any{"conditions": cond("header", "contains", "x"), "actions": map[string]any{"read": true}}, http.StatusBadRequest)
+	rule(alice, map[string]any{"conditions": cond("body", "is", "x"), "actions": map[string]any{"read": true}}, http.StatusBadRequest)
 	rule(alice, map[string]any{"conditions": []any{}, "actions": map[string]any{"read": true}}, http.StatusBadRequest)
 
 	// Each account sees and changes only its own rules

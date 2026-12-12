@@ -85,8 +85,8 @@ func (r *Repository) Insert(ctx context.Context, email *Email) error {
 	_, err = r.db.ExecContext(ctx, `
 		INSERT INTO emails (
 			id, owner_id, domain, mailbox, message_id, upstream_message_id, sender, recipients,
-			subject, received_at, file_path, size_bytes, flags, send_at, deleted_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			subject, received_at, file_path, size_bytes, flags, send_at, deleted_at, code
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		email.ID,
 		email.OwnerID,
@@ -103,6 +103,7 @@ func (r *Repository) Insert(ctx context.Context, email *Email) error {
 		string(flagsJSON),
 		sendAtUnix(email.SendAt),
 		insertedDeletedAt(email.Flags), // a rule can file arriving mail straight into the trash
+		email.Code,
 	)
 
 	if err != nil {
@@ -179,7 +180,7 @@ func (r *Repository) get(ctx context.Context, id, viewerID string) (*Email, erro
 	var receivedAtStr, createdAtStr string
 	err := r.db.QueryRowContext(ctx, `
 		SELECT e.id, e.owner_id, e.domain, e.mailbox, e.message_id, COALESCE(e.upstream_message_id, ''), e.sender, e.recipients,
-		       e.subject, e.received_at, e.file_path, e.size_bytes, e.flags, e.created_at, e.thread_id,
+		       e.subject, e.received_at, e.file_path, e.size_bytes, e.flags, e.created_at, e.thread_id, e.code,
 		       `+viewerMarks+`
 		FROM emails e
 		WHERE e.id = ?
@@ -199,6 +200,7 @@ func (r *Repository) get(ctx context.Context, id, viewerID string) (*Email, erro
 		&flagsJSON,
 		&createdAtStr,
 		&email.ThreadID,
+		&email.Code,
 		&favorite,
 		&tagIDs,
 	)
@@ -364,7 +366,7 @@ func scope(filters Filters) (from string, args []interface{}, ok bool) {
 // listColumns selects what listings return, ending with the viewer's marks
 // (viewerMarks takes the viewer's ID twice, first among the arguments)
 const listColumns = `SELECT e.id, e.owner_id, e.domain, e.mailbox, e.message_id, e.sender, e.recipients,
-	                 e.subject, e.received_at, e.file_path, e.size_bytes, e.flags, e.created_at, e.thread_id,
+	                 e.subject, e.received_at, e.file_path, e.size_bytes, e.flags, e.created_at, e.thread_id, e.code,
 	                 ` + viewerMarks
 
 // conversation names a message's thread, or the message itself before it has one
@@ -436,6 +438,7 @@ func (r *Repository) query(ctx context.Context, rest, viewerID string, args []in
 			&flagsJSON,
 			&createdAtStr,
 			&email.ThreadID,
+			&email.Code,
 			&favorite,
 			&tagIDs,
 		); err != nil {
@@ -874,3 +877,7 @@ func (r *Repository) NormalizeStoredTimes(ctx context.Context) (int, error) {
 	}
 	return len(pending), nil
 }
+
+// DB is the database the repository reads, for read-only summaries over
+// several tables (the admin statistics)
+func (r *Repository) DB() *sql.DB { return r.db }

@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { MAIL_CHANGED, MailServiceAPI, UNREAD_CHANGED, type Email } from "@/lib/api";
-import { APP_NAME } from "@/lib/brand";
+import { brandingReady, siteName } from "@/lib/branding";
 import { decodeMimeWords, displayName } from "@/lib/format";
-import { useMailCheck } from "@/lib/mailCheck";
+import { onMailArrival, useMailCheck } from "@/lib/mailCheck";
 
 // Desktop notifications are this browser's choice, not the account's: they
 // are asked for here and kept in localStorage
@@ -49,7 +49,8 @@ export function useNewMailWatcher() {
     const newest = useRef<number | null>(null);
 
     const applyTitle = () => {
-        document.title = count.current > 0 ? `(${count.current}) ${APP_NAME}` : APP_NAME;
+        const name = siteName();
+        document.title = count.current > 0 ? `(${count.current}) ${name}` : name;
     };
 
     const check = useRef(async () => {});
@@ -86,7 +87,19 @@ export function useNewMailWatcher() {
         const timer = setInterval(() => {
             if (document.visibilityState !== "visible") run();
         }, BACKGROUND_CHECK_MS);
+        // In the background, the server's word that inbox mail arrived brings
+        // the notification at once (a visible tab is reloaded by useMailCheck)
+        let pending: ReturnType<typeof setTimeout> | null = null;
+        const unsubscribe = onMailArrival((folder) => {
+            if (folder !== "inbox" || document.visibilityState === "visible" || pending) return;
+            pending = setTimeout(() => {
+                pending = null;
+                run();
+            }, 300);
+        });
         return () => {
+            unsubscribe();
+            if (pending) clearTimeout(pending);
             window.removeEventListener(UNREAD_CHANGED, run);
             window.removeEventListener(MAIL_CHANGED, run);
             clearInterval(timer);
@@ -94,8 +107,14 @@ export function useNewMailWatcher() {
     }, []);
     useMailCheck(() => void check.current());
 
-    // Moving between pages can reset the title; put the count back
+    // Moving between pages can reset the title; put the count back. The
+    // service's own name may arrive after the first count.
     useEffect(applyTitle, [pathname]);
+    useEffect(() => {
+        void brandingReady().then(applyTitle);
+        window.addEventListener("mailservice:branding", applyTitle);
+        return () => window.removeEventListener("mailservice:branding", applyTitle);
+    }, []);
 }
 
 function announce(arrived: Email[]) {
@@ -109,10 +128,12 @@ function announce(arrived: Email[]) {
         };
     };
     if (arrived.length > 3) {
-        show(`${arrived.length} new messages`, APP_NAME, "mailservice-new");
+        show(`${arrived.length} new messages`, siteName(), "mailservice-new");
         return;
     }
     for (const e of arrived) {
-        show(displayName(decodeMimeWords(e.sender)) || "New message", decodeMimeWords(e.subject) || "(no subject)", e.id);
+        const subject = decodeMimeWords(e.subject) || "(no subject)";
+        // A sign-in code is what the reader came for; it leads
+        show(displayName(decodeMimeWords(e.sender)) || "New message", e.code ? `Code ${e.code} · ${subject}` : subject, e.id);
     }
 }

@@ -59,6 +59,9 @@ type Server struct {
 	webhooks      *webhook.Service     // endpoints told when mail arrives (SetWebhooks); nil: none
 	httpServer    *http.Server
 
+	// Open dashboards told of new mail at once (GET /api/events)
+	events *eventHub
+
 	// Messages each agent token may send per window (see limitAgentSends)
 	agentSends *security.AttemptLimiter
 
@@ -110,6 +113,7 @@ func New(
 		agentSends:    security.NewAttemptLimiter(maxAgentSends, agentSendWindow),
 		web:           web,
 		newResend:     importer.NewResend,
+		events:        newEventHub(),
 	}
 }
 
@@ -147,6 +151,10 @@ func (s *Server) Routes() http.Handler {
 	// The mobile apps this server offers, and the Android download (no auth:
 	// the sign-in page links them)
 	router.Get("/api/apps", s.handleListApps)
+	// The service's name and sign-in picture (no auth: the sign-in page
+	// shows them)
+	router.Get("/api/branding", s.handleGetBranding)
+	router.Get("/api/branding/background", s.handleGetBackground)
 	router.Get(AndroidDownloadPath, s.handleDownloadAndroid)
 	router.Head(AndroidDownloadPath, s.handleDownloadAndroid)
 
@@ -233,6 +241,11 @@ func (s *Server) Routes() http.Handler {
 		// People only: no agent token reaches these
 		r.Group(func(r chi.Router) {
 			r.Use(auth.SessionOnly)
+
+			// New mail as it arrives, for open dashboards (Server-Sent Events)
+			r.Get("/api/events", s.handleEvents)
+			// The admins' announcement, shown above the mail
+			r.Get("/api/banner", s.handleGetBanner)
 
 			// Current account
 			r.Patch("/api/me", s.handleUpdateMe)
@@ -341,6 +354,19 @@ func (s *Server) Routes() http.Handler {
 				r.Get("/api/admin/backups/archive", s.handleBackupArchive)
 				r.Get("/api/admin/backups/{name}", s.handleBackupDownload)
 				r.Put("/api/admin/retention", s.handleSetRetention)
+
+				// The service's name, sign-in picture and announcement
+				r.Put("/api/admin/branding", s.handleSetBranding)
+				r.Put("/api/admin/branding/background", s.handleSetBackground)
+				r.Delete("/api/admin/branding/background", s.handleDeleteBackground)
+
+				// Counts for the statistics page
+				r.Get("/api/admin/stats", s.handleAdminStats)
+
+				// The server-wide block list: matching arriving mail goes under Spam
+				r.Get("/api/admin/blocklist", s.handleListServerBlocks)
+				r.Post("/api/admin/blocklist", s.handleAddServerBlock)
+				r.Delete("/api/admin/blocklist/{id}", s.handleRemoveServerBlock)
 			})
 		})
 	})
@@ -377,6 +403,8 @@ func (s *Server) Start() error {
 // Shutdown gracefully shuts down the HTTP server
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.logger.Info("shutting down HTTP server")
+	// Event streams never go idle on their own; end them so Shutdown can
+	s.events.close()
 	return s.httpServer.Shutdown(ctx)
 }
 

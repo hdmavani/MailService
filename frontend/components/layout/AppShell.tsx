@@ -6,6 +6,7 @@ import { Menu as MenuIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/Button"
 import { Brand, Sidebar } from "@/components/layout/Sidebar"
+import { Banner } from "@/components/layout/Banner"
 import { useNewMailWatcher } from "@/lib/newMail"
 
 // Sidebar on the canvas, content on a raised panel beside it. Below md the
@@ -40,6 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </Button>
                     <Brand />
                 </header>
+                <Banner />
                 <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
             </div>
         </div>

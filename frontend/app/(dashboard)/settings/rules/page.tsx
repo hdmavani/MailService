@@ -29,6 +29,7 @@ const fields: { value: RuleField; label: string }[] = [
     { value: "from", label: "From" },
     { value: "to", label: "To or Cc" },
     { value: "subject", label: "Subject" },
+    { value: "body", label: "Message text" },
 ];
 const ops: { value: RuleOp; label: string }[] = [
     { value: "contains", label: "contains" },
@@ -49,7 +50,11 @@ const placeholders: Record<RuleField, string> = {
     from: "name, address, or @domain.com",
     to: "an address you receive at",
     subject: "words in the subject",
+    body: "words anywhere in the message",
 };
+
+// The body is tested only for whether it contains something
+const bodyOps: RuleOp[] = ["contains", "not_contains"];
 
 const blank: RuleInput = {
     name: "",
@@ -158,7 +163,7 @@ export default function RulesPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-xl text-[13px] leading-5 text-muted-foreground">
                     Rules run on mail as it arrives at your addresses, top first. A rule never drops mail; even
-                    “Trash” keeps it in the trash. Blocked senders always go to Spam.
+                    “Trash” keeps it in the trash. Blocked senders, and mail the server’s block list catches, always go to Spam.
                 </p>
                 <Button onClick={() => setEditing("new")}>
                     <Plus />
@@ -255,7 +260,16 @@ function RuleEditor({ rule, tags, onClose, onSaved }: {
     const [error, setError] = useState("");
 
     const setCondition = (i: number, change: Partial<RuleCondition>) =>
-        setDraft((d) => ({ ...d, conditions: d.conditions.map((c, j) => (j === i ? { ...c, ...change } : c)) }));
+        setDraft((d) => ({
+            ...d,
+            conditions: d.conditions.map((c, j) => {
+                if (j !== i) return c;
+                const next = { ...c, ...change };
+                // Switching to the body keeps only a test it takes
+                if (next.field === "body" && !bodyOps.includes(next.op)) next.op = "contains";
+                return next;
+            }),
+        }));
     const setActions = (change: Partial<RuleInput["actions"]>) => setDraft((d) => ({ ...d, actions: { ...d.actions, ...change } }));
 
     const save = async (e: React.FormEvent) => {
@@ -294,7 +308,7 @@ function RuleEditor({ rule, tags, onClose, onSaved }: {
                                 {fields.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
                             </Select>
                             <Select value={c.op} onChange={(e) => setCondition(i, { op: e.target.value as RuleOp })} className="w-36 shrink-0" aria-label="Test">
-                                {ops.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                {ops.filter((o) => c.field !== "body" || bodyOps.includes(o.value)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                             </Select>
                             <Input value={c.value} onChange={(e) => setCondition(i, { value: e.target.value })} placeholder={placeholders[c.field]}
                                 aria-label="Value" maxLength={200} className="h-8 flex-1" autoCapitalize="none" spellCheck={false} />

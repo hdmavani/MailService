@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -39,7 +40,7 @@ type Handler struct {
 
 // ClassifyFunc files a new message for the account that will read it
 // (internal/filter: spam, promotion, the reader's rules)
-type ClassifyFunc func(ctx context.Context, ownerID string, h *parser.Headers) filter.Filing
+type ClassifyFunc func(ctx context.Context, ownerID string, h *parser.Headers, body string) filter.Filing
 
 // OnStored is called with each message once it is stored and recorded
 // (webhooks); it must not block for long
@@ -237,8 +238,11 @@ func (h *Handler) Handle(w http.ResponseWriter, r *http.Request) {
 		emailRecord.Recipients = headers.To
 		emailRecord.Subject = headers.Subject
 		emailRecord.References = headers.References
+		// The text, for a sign-in code and for rules that test the body
+		text := readText(emlPath)
+		emailRecord.Code = parser.FindCode(headers.Subject, text)
 		if h.classify != nil {
-			filing = h.classify(ctx, ownerID, headers)
+			filing = h.classify(ctx, ownerID, headers, text)
 			emailRecord.Flags = append(emailRecord.Flags, filing.Flags...)
 		}
 		// ReceivedAt stays the arrival time. The sender's Date header is
@@ -286,4 +290,15 @@ func (h *Handler) rejectSignature(w http.ResponseWriter, r *http.Request, domain
 		"error", err.Error(),
 		"client_ip", security.ClientIP(r))
 	http.Error(w, "Invalid signature", http.StatusForbidden)
+}
+
+// readText reads a stored message's text ("" when it can't be read: the
+// message is stored either way)
+func readText(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	return parser.ArrivalText(f)
 }

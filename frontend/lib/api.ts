@@ -31,6 +31,8 @@ export interface Email {
   // how many of them are unread
   thread_count?: number;
   thread_unread?: number;
+  // A sign-in or verification code the server found when it arrived
+  code?: string;
 }
 
 export interface SendResult {
@@ -702,7 +704,8 @@ export function canSend(d: Domain): boolean {
 
 // One of your rules for arriving mail: which messages, and what happens to
 // them. Rules are yours alone, tried in order; they never delete mail.
-export type RuleField = "from" | "to" | "subject";
+// The body is the message's text; it takes contains and doesn't contain only
+export type RuleField = "from" | "to" | "subject" | "body";
 export type RuleOp = "contains" | "not_contains" | "is" | "ends_with";
 export type RuleFolder = "" | "inbox" | "archive" | "promotions" | "spam" | "trash";
 
@@ -796,4 +799,58 @@ export const BlockedAPI = {
   add: (pattern: string) =>
     json<{ block: BlockedSender; moved: number }>("/api/blocked-senders", { method: "POST", json: { pattern } }),
   remove: (id: string) => done(`/api/blocked-senders/${id}`, { method: "DELETE" }),
+};
+
+// The admins' server-wide block list: arriving mail whose sender, subject or
+// body contains the value goes to Spam for everyone
+export type ServerBlockField = "from" | "subject" | "body";
+export interface ServerBlock {
+  id: string;
+  field: ServerBlockField;
+  value: string;
+  created_at: string;
+}
+
+export const ServerBlocksAPI = {
+  list: () => json<ServerBlock[]>("/api/admin/blocklist"),
+  add: (field: ServerBlockField, value: string) =>
+    json<ServerBlock>("/api/admin/blocklist", { method: "POST", json: { field, value } }),
+  remove: (id: string) => done(`/api/admin/blocklist/${id}`, { method: "DELETE" }),
+};
+
+// Counts for the admins' statistics page
+export interface ServerStats {
+  accounts: { total: number; active: number; suspended: number; admins: number };
+  domains: number;
+  addresses: number;
+  messages: { total: number; received: number; sent: number; bytes: number };
+  per_day: { date: string; received: number; sent: number }[];
+  per_domain: { domain: string; messages: number; bytes: number; addresses: number }[];
+  disk: { mail_bytes: number; database_bytes: number; free_bytes: number; total_bytes: number };
+}
+
+export const StatsAPI = {
+  get: () => json<ServerStats>("/api/admin/stats"),
+};
+
+// The service's name and sign-in picture (public), and the admins'
+// announcement (signed in)
+export interface Branding {
+  site_name: string; // "" for the built-in name
+  background: string; // the picture's address, "" when there is none
+}
+
+export interface Banner {
+  text: string;
+  level: "info" | "warning";
+  id: string; // changes with the text
+}
+
+export const BrandingAPI = {
+  get: () => json<Branding>("/api/branding"),
+  banner: () => json<Banner>("/api/banner"),
+  save: (input: { site_name: string; banner_text: string; banner_level: string }) =>
+    json<{ branding: Branding; banner: Banner }>("/api/admin/branding", { method: "PUT", json: input }),
+  setBackground: (file: Blob) => json<Branding>("/api/admin/branding/background", { method: "PUT", body: file }),
+  removeBackground: () => done("/api/admin/branding/background", { method: "DELETE" }),
 };

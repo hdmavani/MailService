@@ -23,8 +23,8 @@ The folders:
 | **Spam** | Mail that failed the sender's checks, or comes from someone you blocked |
 | **Trash** | Deleted mail. It's removed for good after 30 days (your admin may set another time) |
 
-New mail shows up on its own within about 30 seconds, and the tab's title shows how many unread
-messages you have.
+New mail shows up on its own the moment it arrives (within about 30 seconds if your network or
+proxy holds the live connection back), and the tab's title shows how many unread messages you have.
 
 **Conversations.** Inbox, Sent, Archive, Spam and Promotions group a message with its replies into
 one row. Opening it shows the whole conversation, and archiving, deleting or moving it acts on
@@ -38,6 +38,12 @@ MailService protects you from senders who track when you open their mail:
   sender you opened the message, so the dashboard asks first.
 - **Every link asks before it opens.** You see where it really goes, and can open a clean version
   without the tracking parameters.
+
+**Sign-in codes.** When a message carries a verification or sign-in code (for example "Your code is
+482913"), the code shows beside it in the list and above the message. Click it to copy it. Desktop
+notifications start with it too. The server finds codes by looking for words like *code*,
+*verification* or *OTP* next to a short number; nothing is sent anywhere to do this. Mail that
+arrived before this feature has no code shown.
 
 Attachments that are pictures, PDFs or text files open in a preview: click one, and use the arrow
 keys to move between them. Anything else downloads.
@@ -86,16 +92,17 @@ Stars and tags are yours alone. Even an admin reading the same message has their
 ### Rules
 
 Rules file arriving mail for you. Under **Settings → Rules**, make a rule with up to 10 conditions on
-**From**, **To or Cc** or **Subject** (*contains*, *doesn't contain*, *is*, *ends with*), matching all
-or any of them. A rule can:
+**From**, **To or Cc** or **Subject** (*contains*, *doesn't contain*, *is*, *ends with*), or on the
+**Message text** (*contains*, *doesn't contain*: the words anywhere in the message, ignoring case),
+matching all or any of them. A rule can:
 
 - move the message to Inbox, Archive, Promotions, Spam or Trash;
 - mark it read, star it, or tag it;
 - stop later rules from running.
 
 Rules run top to bottom; use the arrows to reorder them. A rule only acts on mail that arrives after it's made,
-unless you choose **Run now** to apply it to the mail already in your inbox. A blocked sender always
-goes to Spam, whatever a rule says. Rules never delete mail.
+unless you choose **Run now** to apply it to the mail already in your inbox. A blocked sender, and mail
+caught by your admin's server block list, always goes to Spam, whatever a rule says. Rules never delete mail.
 
 ## Contacts
 

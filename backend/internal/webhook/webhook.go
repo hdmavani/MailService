@@ -113,7 +113,8 @@ type Message struct {
 	Subject    string    `json:"subject"`
 	ReceivedAt time.Time `json:"received_at"`
 	SizeBytes  int64     `json:"size_bytes"`
-	Folder     string    `json:"folder"` // inbox, archive, promotions, spam or trash, as filed
+	Folder     string    `json:"folder"`         // inbox, archive, promotions, spam or trash, as filed
+	Code       string    `json:"code,omitempty"` // a sign-in or verification code found in it
 }
 
 // Service keeps webhooks and delivers their events
@@ -405,6 +406,7 @@ func (s *Service) Received(ctx context.Context, e *email.Email) error {
 	msg := &Message{
 		EmailID: e.ID, MessageID: e.MessageID, Mailbox: e.Mailbox, From: e.Sender, To: e.Recipients,
 		Subject: e.Subject, ReceivedAt: e.ReceivedAt.UTC(), SizeBytes: e.SizeBytes, Folder: folderOf(e.Flags),
+		Code: e.Code,
 	}
 	if msg.To == nil {
 		msg.To = []string{}

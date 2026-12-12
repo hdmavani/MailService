@@ -87,7 +87,7 @@ func main() {
 		Mailboxes: mailbox.NewRepository(database),
 		Log:       logger.New(cfg.Logger.Level),
 		MaxSize:   cfg.Storage.MaxSizeBytes,
-		Filter:    &filter.Filter{Blocks: filter.NewBlocklist(database), Rules: filter.NewRuleStore(database)},
+		Filter:    &filter.Filter{Blocks: filter.NewBlocklist(database), Rules: filter.NewRuleStore(database), Server: filter.NewServerBlocks(database)},
 	}
 	// The mailbox must sit on a domain this server hosts, exactly as inbound requires
 	target, err := im.Resolve(ctx, mbox)

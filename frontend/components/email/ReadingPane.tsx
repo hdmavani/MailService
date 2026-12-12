@@ -40,6 +40,7 @@ import { useToast } from "@/components/ui/Toast"
 import { TagChip } from "@/components/tags/TagChip"
 import { TagMenu } from "@/components/tags/TagMenu"
 import { ContactDialog } from "@/components/contacts/ContactDialog"
+import { CodeChip } from "./CodeChip"
 import { FavoriteButton } from "./FavoriteButton"
 import { MessageBody, type MessageBodyHandle } from "./MessageBody"
 import { AttachmentList } from "./AttachmentList"
@@ -523,6 +524,9 @@ export function ReadingPane({
                     )}
                     <div className="flex items-start justify-between gap-3">
                         <h1 className="min-w-0 text-xl font-semibold leading-snug">{translatedSubject ?? subject}</h1>
+                        {email.code && !["sent", "drafts", "scheduled"].includes(folder) && (
+                            <CodeChip code={email.code} large className="ml-auto" />
+                        )}
                         {canMark && (
                             <FavoriteButton
                                 on={isFavorite}
