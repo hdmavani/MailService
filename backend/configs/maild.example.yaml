@@ -1,0 +1,97 @@
+# Mail Service Configuration Example
+# Copy this to maild.yaml and customize for your environment
+
+# HTTP Server Configuration
+server:
+  host: "127.0.0.1"         # Listen on loopback only; nginx is the public entry point
+  port: 9876                # Serves the API and the dashboard (nginx.conf.example expects 9876)
+
+# Email Storage Configuration
+storage:
+  root: "./mailstore"       # Base directory for .eml files
+  max_size_bytes: 52428800  # Max email size (50MB default)
+
+# Database Configuration
+database:
+  type: "sqlite"                 # The only database type supported
+  dsn: "file:./mail.db?mode=rwc"  # SQLite file; maild turns on WAL and a busy timeout itself
+
+# Daily database copies (Settings → Backups). By default they go to "backups"
+# beside the SQLite file, and the newest 7 are kept. They copy the database
+# only: back up the mailstore and this file (it holds token_key) yourself, or
+# download the full backup from the dashboard.
+# backup:
+#   dir: "/var/lib/mailservice/backups"
+#   keep: 7
+#   disabled: false
+
+# Security Configuration
+security:
+  # Cloudflare IP ranges (IPv4 and IPv6)
+  # These ranges are current as of 2025 - verify at https://www.cloudflare.com/ips/
+  cloudflare_ips:
+    # IPv4 ranges
+    - "173.245.48.0/20"
+    - "103.21.244.0/22"
+    - "103.22.200.0/22"
+    - "103.31.4.0/22"
+    - "141.101.64.0/18"
+    - "108.162.192.0/18"
+    - "190.93.240.0/20"
+    - "188.114.96.0/20"
+    - "197.234.240.0/22"
+    - "198.41.128.0/17"
+    - "162.158.0.0/15"
+    - "104.16.0.0/13"
+    - "104.24.0.0/14"
+    - "172.64.0.0/13"
+    - "131.0.72.0/22"
+    # IPv6 ranges (optional, comment out if IPv6 not needed)
+    - "2400:cb00::/32"
+    - "2606:4700::/32"
+    - "2803:f800::/32"
+    - "2405:b500::/32"
+    - "2405:8100::/32"
+    - "2a06:98c0::/29"
+    - "2c0f:f248::/32"
+
+  timestamp_skew_secs: 300  # Max allowed timestamp skew (5 minutes)
+
+  # Reverse proxies in front of maild whose X-Forwarded-For is trusted
+  # (nginx on the same machine by default). Headers from anywhere else are
+  # ignored, so callers can't claim another address. Only change this if
+  # nginx runs on a different host.
+  # trusted_proxies:
+  #   - "127.0.0.1/32"
+  #   - "::1/128"
+
+# Domains are NOT configured here. An admin adds them in the dashboard
+# (Settings > Domains) or with POST /api/domains; each domain gets its own
+# HMAC secret, stored in the database, which the Email Worker signs with.
+
+# Authentication (required: maild refuses to start without it)
+auth:
+  # Signs login tokens. Generate with: openssl rand -hex 32
+  # Changing it signs everyone out. Can also be set with MAIL_JWT_SECRET.
+  jwt_secret: "CHANGE_ME_RUN_openssl_rand_hex_32"
+
+# Dashboard. maild serves it on the same port as the API, from the copy built
+# into the binary (scripts/build.sh). Set root only to serve a dashboard export
+# from disk instead (frontend/out after `npm run build`). Env: MAIL_WEB_ROOT.
+# web:
+#   root: "/opt/mailservice/web-export"
+
+# Cloudflare. token_key encrypts the credentials maild stores: saved
+# Cloudflare API tokens, each domain's signing secret and SMTP passwords
+# (AES-256-GCM; 64 hex characters: openssl rand -hex 32). Strongly
+# recommended: without it those are stored in mail.db as they are, and
+# Cloudflare tokens can't be saved. Keep it out of backups of mail.db, and
+# don't lose or change it: encrypted values can't be read without it.
+# install.sh sets it for you. Env: MAIL_CLOUDFLARE_TOKEN_KEY.
+# cloudflare:
+#   token_key: ""
+
+# Logger Configuration
+logger:
+  level: "INFO"  # Options: DEBUG, INFO, WARN, ERROR
+

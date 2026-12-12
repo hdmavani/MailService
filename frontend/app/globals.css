@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    /* Neutrals carry the interface. One blue accent marks where you are and
+       what is new (current page, unread mail, links); green and amber are
+       for status only, red for errors and destructive actions.
+
+       Regions are separated by depth rather than lines: the sidebar sits on
+       the canvas (--sidebar) and content on a raised panel (--background). */
+    :root {
+        --background: 0 0% 100%;
+        --foreground: 0 0% 9%;
+
+        --card: 0 0% 100%;
+        --card-foreground: 0 0% 9%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 0 0% 9%;
+
+        --primary: 0 0% 9%;
+        --primary-foreground: 0 0% 100%;
+
+        --secondary: 0 0% 95%;
+        --secondary-foreground: 0 0% 9%;
+
+        --muted: 0 0% 96%;
+        --muted-foreground: 0 0% 43%;
+
+        /* Hover and selection surfaces */
+        --accent: 0 0% 94%;
+        --accent-foreground: 0 0% 9%;
+
+        --destructive: 0 72% 46%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 0 0% 91%;
+        --input: 0 0% 87%;
+        --ring: 0 0% 9%;
+
+        --sidebar: 0 0% 97%;
+
+        --brand: 221 83% 53%;
+        --success: 142 72% 29%;
+        --warning: 32 95% 40%;
+
+        --radius: 0.5rem;
+    }
+
+    .dark {
+        --background: 0 0% 4%;
+        --foreground: 0 0% 93%;
+
+        --card: 0 0% 4%;
+        --card-foreground: 0 0% 93%;
+        --popover: 0 0% 7%;
+        --popover-foreground: 0 0% 93%;
+
+        /* White buttons with black text */
+        --primary: 0 0% 96%;
+        --primary-foreground: 0 0% 4%;
+
+        --secondary: 0 0% 11%;
+        --secondary-foreground: 0 0% 93%;
+
+        --muted: 0 0% 9%;
+        --muted-foreground: 0 0% 58%;
+
+        --accent: 0 0% 11%;
+        --accent-foreground: 0 0% 93%;
+
+        --destructive: 358 75% 62%;
+        --destructive-foreground: 0 0% 100%;
+
+        --border: 0 0% 12%;
+        --input: 0 0% 17%;
+        --ring: 0 0% 93%;
+
+        --sidebar: 0 0% 0%;
+
+        --brand: 217 91% 65%;
+        --success: 142 69% 58%;
+        --warning: 38 92% 60%;
+    }
+
+    * {
+        @apply border-border;
+    }
+
+    html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply bg-background font-sans text-foreground;
+    }
+
+    h1,
+    h2,
+    h3 {
+        letter-spacing: -0.011em;
+    }
+
+    /* Thin, quiet scrollbars that match the neutral palette */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: hsl(var(--foreground) / 0.14) transparent;
+    }
+
+    ::selection {
+        background: hsl(var(--foreground) / 0.16);
+    }
+
+    /* Keyboard focus is always visible; controls with their own ring opt out */
+    :focus-visible {
+        outline: 2px solid hsl(var(--ring) / 0.45);
+        outline-offset: 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

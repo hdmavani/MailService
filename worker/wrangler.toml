@@ -1,0 +1,20 @@
+# Cloudflare Email Worker: forwards each inbound message to MailService,
+# signed with the domain's HMAC secret.
+#
+# Deploy:   npx wrangler deploy
+# Secrets:  npx wrangler secret put HMAC_KEY_EXAMPLE_COM   (one per domain: HMAC_KEY_ + the
+#             domain in capitals, "-" as "__", "." as "_"; the domain's signing secret)
+#           npx wrangler secret put INBOUND_API   (https://<your host>/api/inbound/email)
+#           npx wrangler secret put FALLBACK_ADDRESS   (optional: a verified Email Routing
+#             destination that gets mail MailService can't take, instead of a bounce)
+#
+# Then route mail to it: Compute > Email Service > Email Routing > your domain >
+# Routing Rules > Catch-all rule > Send to a Worker. Or add this line and deploy
+# again (Wrangler 4.113+), which sets the catch-all for you:
+#   addresses = ["*@example.com"]
+#
+# Or skip all of this: Settings > Domains > Setup guide > Connect automatically
+# deploys this script (embedded in maild) and sets up routing with an API token.
+name = "mailservice-inbound"
+main = "index.js"
+compatibility_date = "2025-01-01"

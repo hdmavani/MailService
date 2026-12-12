@@ -1,0 +1,86 @@
+# Binaries
+/bin/
+/backend/bin/
+/dist/
+/maild
+/backend/maild
+/backend/create-admin
+/backend/cmd/maild/maild
+
+# OS Specific
+.DS_Store
+Thumbs.db
+
+# Key files
+*.key
+*.pem
+*.env
+
+# Configuration (don't commit secrets)
+/configs/maild.yaml
+/backend/configs/maild.yaml
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+
+# Go
+vendor/
+go.work
+
+# Node
+node_modules/
+
+# Next.js
+frontend/.next/
+frontend/.env.local
+frontend/.env.production.local
+frontend/.env.development.local
+frontend/out/
+# Dashboard embedded in maild by scripts/build.sh (only its README is tracked)
+/backend/internal/webui/dist/*
+!/backend/internal/webui/dist/README.md
+# Android app embedded in maild by scripts/build.sh (ANDROID_APK=...)
+/backend/internal/mobileapp/dist/*
+!/backend/internal/mobileapp/dist/README.md
+
+# Mail Store (Local dev)
+/mailstore/
+
+# Logs
+*.log
+firebase-debug.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Serena
+.serena/
+.automaker/
+frontend/yarn.lock
+frontend/.htaccess
+
+#MailStore (runtime .eml storage; anchored so the internal/mailstore Go package isn't ignored)
+/backend/mailstore/
+
+feedback/
+# Env files (*.env above only matches names ending in .env)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Build caches
+*.tsbuildinfo
+
+# Local-only notes and tooling
+*.local.md
+.agent/
+.claude/
+
+# Local knowledge-graph tooling (graphify): generated, machine-specific
+graphify-out/

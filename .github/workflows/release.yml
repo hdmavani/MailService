@@ -1,0 +1,205 @@
+name: Release
+
+# Push a version tag to publish a GitHub Release:
+#   git tag v1.2.3 && git push origin v1.2.3
+# A tag with a hyphen (v1.3.0-rc.1) is published as a pre-release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  dashboard:
+    name: Dashboard
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Static files, embedded in maild below: maild serves the dashboard and
+      # the API on one port, so there is no API URL to build in
+      - name: Build static export
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: frontend/out/
+          if-no-files-found: error
+
+  # The Android app, signed with the key in the repository's secrets, so the
+  # dashboard can offer it for download and updates install over it. Without
+  # the secrets the release has no APK and maild says the app isn't included.
+  android:
+    name: Android app
+    needs: checks
+    runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed APK
+        id: build
+        working-directory: mobile/android
+        env:
+          TAG: ${{ github.ref_name }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: this release has no Android app (see mobile/README.md)"
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # v1.4.2 → 1.4.2 and 10402. Android installs an update only if its
+          # code is not lower; a pre-release (v1.5.0-rc.1) shares its release's.
+          name="${TAG#v}"
+          IFS=. read -r major minor patch <<< "${name%%-*}"
+          code=$(( major * 10000 + minor * 100 + patch ))
+
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+          ./gradlew --no-daemon :app:assembleRelease -PappVersionName="$name" -PappVersionCode="$code"
+          rm -f "$ANDROID_KEYSTORE"
+
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs "$apk"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$apk" "$GITHUB_WORKSPACE/dist/MailService-${TAG}.apk"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.built == 'true'
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  backend:
+    name: Backend ${{ matrix.goarch }}
+    needs: [dashboard, android]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard
+          path: backend/internal/webui/dist
+
+      - uses: actions/download-artifact@v4
+        if: needs.android.outputs.built == 'true'
+        with:
+          name: android
+          path: android
+
+      - name: Build and package
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          name="mailservice-${TAG}-linux-${GOARCH}"
+          out="dist/${name}"
+          mkdir -p "$out/configs" "$out/worker" "$out/docs"
+
+          # The Android app, offered for download by the dashboard, if built
+          apk="android/MailService-${TAG}.apk"
+          if [ -f "$apk" ]; then export ANDROID_APK="$apk"; fi
+
+          # maild with the dashboard (and app) embedded, static
+          SKIP_WEB=1 VERSION="$TAG" OUT="$out/bin" scripts/build.sh
+
+          cp backend/configs/maild.example.yaml backend/configs/nginx.conf.example "$out/configs/"
+          cp worker/index.js worker/wrangler.toml "$out/worker/"
+          cp docs/*.md "$out/docs/"
+          cp LICENSE README.md "$out/"
+
+          tar -C dist -czf "dist/${name}.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-${{ matrix.goarch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: backend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: backend-*
+          merge-multiple: true
+
+      # The APK too, for anyone who installs it without a server's dashboard
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: android
+          merge-multiple: true
+
+      # Published with every release, so .../releases/latest/download/install.sh
+      # is always the installer that matches the latest version
+      - name: Installer
+        run: cp scripts/install.sh dist/install.sh
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          shopt -s nullglob
+          sha256sum *.tar.gz *.apk install.sh > SHA256SUMS && cat SHA256SUMS
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob # no .apk when the signing secrets aren't set
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" dist/*.tar.gz dist/*.apk dist/install.sh dist/SHA256SUMS \
+            --title "$TAG" --generate-notes --verify-tag $prerelease
