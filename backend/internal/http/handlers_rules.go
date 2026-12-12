@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hdmavani/MailService/internal/email"
@@ -152,7 +153,13 @@ func (s *Server) handleRunRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Find the matches first: filing them changes what the inbox lists
+	// Find the matches first: filing them changes what the inbox lists. A
+	// rule on the body reads each message's text from disk, which takes
+	// longer on a big inbox.
+	needsBody := rule.NeedsBody()
+	if needsBody {
+		allowTime(w, 5*time.Minute)
+	}
 	var matched []string
 	filters := email.Filters{Viewer: email.Viewer{UserID: userID}, Folder: email.FolderInbox}
 	if u.IsAdmin() {
@@ -165,7 +172,11 @@ func (s *Server) handleRunRule(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, e := range page {
-			if rule.Matches(filter.Message{From: e.Sender, To: e.Recipients, Subject: e.Subject}) {
+			m := filter.Message{From: e.Sender, To: e.Recipients, Subject: e.Subject}
+			if needsBody {
+				m.Body = s.storedText(e.FilePath)
+			}
+			if rule.Matches(m) {
 				matched = append(matched, e.ID)
 			}
 		}

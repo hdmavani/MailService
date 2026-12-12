@@ -50,6 +50,8 @@ type Email struct {
 	SizeBytes         int64     `json:"size_bytes"`          // Email size in bytes
 	Flags             []string  `json:"flags"`               // ["read", "archived", "deleted"]
 	CreatedAt         time.Time `json:"created_at"`          // Database record creation time
+	// A sign-in or verification code found when it arrived (parser.FindCode)
+	Code string `json:"code,omitempty"`
 
 	// The marks of the account asking, never anyone else's (see Viewer)
 	Favorite bool     `json:"favorite"` // The viewer starred it

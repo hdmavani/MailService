@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils"
 import { useMailCheck } from "@/lib/mailCheck"
 import { MAIL_CHANGED, MailServiceAPI, UNREAD_CHANGED, type Domain, type Inbox as InboxInfo } from "@/lib/api"
 import { formatNumber } from "@/lib/format"
-import { APP_NAME } from "@/lib/brand"
+import { useBranding } from "@/lib/branding"
 import { Button } from "@/components/ui/Button"
 import { Avatar } from "@/components/ui/Avatar"
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/Menu"
@@ -59,21 +59,23 @@ const folders = [
 // A monogram and the name; the mark inverts with the theme
 // The square with the product's initial; className sizes it (login uses a large one)
 export function BrandMark({ className }: { className?: string }) {
+    const { name } = useBranding()
     return (
         <span
             className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-brand text-[11px] font-bold text-white", className)}
             aria-hidden
         >
-            {APP_NAME.charAt(0).toUpperCase()}
+            {name.charAt(0).toUpperCase()}
         </span>
     )
 }
 
 export function Brand() {
+    const { name } = useBranding()
     return (
-        <Link href="/" className="flex items-center gap-2 rounded-sm text-sm font-semibold tracking-tight">
+        <Link href="/" className="flex min-w-0 items-center gap-2 rounded-sm text-sm font-semibold tracking-tight">
             <BrandMark />
-            {APP_NAME}
+            <span className="truncate">{name}</span>
         </Link>
     )
 }

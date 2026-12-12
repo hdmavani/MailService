@@ -214,6 +214,7 @@ func main() {
 	upkeep := maintenance.New(database, emailRepo, settingsRepo, mailStore, cfg.Storage.Root, backupDir, cfg.Backup.Keep, log)
 	server.SetMaintenance(upkeep)
 	server.SetRules(filter.NewRuleStore(database))
+	server.SetServerBlocks(filter.NewServerBlocks(database))
 	// Webhooks: secrets encrypted like domain secrets when token_key is set
 	var webhookSealer webhook.Sealer
 	if sealer != nil {

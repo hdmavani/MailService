@@ -92,6 +92,33 @@ The provider's details and DNS records are covered in
     -config /etc/mailservice/maild.yaml -username newadmin -password "$(openssl rand -base64 18)"
   ```
 
+## Statistics
+
+**Settings → Statistics** shows how many accounts, domains, addresses and messages the server has,
+mail received and sent on each of the last 30 days (UTC), each domain's mail and size, and disk use:
+the mail files, the database, and the space left on the disk that holds the mailstore. Above 90% the
+bar turns orange. It shows numbers only, never anyone's senders or subjects.
+
+## Server block list
+
+**Settings → Server block list** files mail under Spam for everyone on the server when its sender,
+subject or text contains something you enter (at least 3 characters, ignoring case). It applies to
+mail that arrives after you add it, before anyone's rules, which can't move it back out. Nothing is
+bounced or deleted: people can still find the mail under Spam. Each person also has their own
+**Blocked senders** list.
+
+## Branding
+
+**Settings → Branding** sets:
+
+- **The service's name**, shown in the sidebar, the tab title, notifications and on the sign-in page.
+  Empty uses the built-in name (or `NEXT_PUBLIC_APP_NAME` when the dashboard was built with one).
+- **An announcement** above everyone's mail, as information or a warning, for example before
+  maintenance. Each person can close it; a changed announcement shows again.
+- **A sign-in picture** behind the sign-in form: PNG, JPEG or WebP, up to 2 MB.
+
+The phone apps don't show these yet.
+
 ## Importing old mail
 
 **Settings → Import mail** brings in mail from Resend, or from `.eml` files you drop on the page,

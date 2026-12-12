@@ -92,6 +92,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		tokens, cftoken.NewStore(database, testSealer(t)), auth.NewService(users, tokens, cfg),
 		mailstore.New(cfg.Storage.Root), ipChecker, security.NewHMACVerifier(300), web)
 	srv.SetRules(filter.NewRuleStore(database))
+	srv.SetServerBlocks(filter.NewServerBlocks(database))
 
 	return &testEnv{t: t, handler: srv.Routes(), users: users, domains: domains, mailRoot: cfg.Storage.Root, srv: srv, db: database}
 }

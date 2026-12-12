@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, Loader2, Smartphone } from 'lucide-react'
 import { ApiError, MailServiceAPI, type AppDownload } from '@/lib/api'
-import { APP_NAME } from '@/lib/brand'
+import { useBranding } from '@/lib/branding'
 import { BrandMark } from '@/components/layout/Sidebar'
 import { errorMessage } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -313,14 +313,19 @@ function useAndroidApp() {
 // content on a raised panel
 export default function LoginPage() {
     const android = useAndroidApp()
+    // The name and picture an admin gave the service (Settings → Branding)
+    const { name, background } = useBranding()
 
     return (
-        <main className="flex min-h-dvh flex-col items-center justify-center bg-sidebar px-4 py-10 sm:px-6">
+        <main
+            className="flex min-h-dvh flex-col items-center justify-center bg-sidebar bg-cover bg-center px-4 py-10 sm:px-6"
+            style={background ? { backgroundImage: `url("${background}")` } : undefined}
+        >
             <div className="w-full max-w-[380px]">
                 <div className="rounded-xl border border-border bg-background px-6 py-8 shadow-sm dark:shadow-none sm:px-8 sm:py-10">
                     <div className="flex flex-col items-center text-center">
                         <BrandMark className="h-10 w-10 rounded-[10px] text-lg" />
-                        <h1 className="mt-5 text-xl font-semibold tracking-tight">Sign in to {APP_NAME}</h1>
+                        <h1 className="mt-5 text-xl font-semibold tracking-tight">Sign in to {name}</h1>
                         <p className="mt-1.5 text-[13px] text-muted-foreground">
                             Mail for your domains, on your own server.
                         </p>
@@ -333,12 +338,14 @@ export default function LoginPage() {
                     </div>
                 </div>
 
-                <p className="mt-6 text-center text-[13px] text-muted-foreground">
+                {/* On a picture the notes below the card get a backing of their own */}
+                <div className={cn(background && "mt-4 rounded-lg bg-background/85 px-3 py-2 backdrop-blur-sm")}>
+                <p className={cn("text-center text-[13px] text-muted-foreground", !background && "mt-6")}>
                     Need an account? Ask your administrator.
                 </p>
 
                 {android && (
-                    <p className="mt-3 text-center text-[13px]">
+                    <p className={cn("text-center text-[13px]", background ? "mt-1" : "mt-3")}>
                         <a
                             href={android.url}
                             download
@@ -349,6 +356,7 @@ export default function LoginPage() {
                         </a>
                     </p>
                 )}
+                </div>
             </div>
         </main>
     )

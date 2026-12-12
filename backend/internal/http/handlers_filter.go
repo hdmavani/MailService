@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hdmavani/MailService/internal/email"
@@ -13,11 +14,22 @@ import (
 
 // classify files a message arriving from outside (inbound or imported) for
 // the account that will read it: Spam, Promotions, or nothing for the inbox
-func (s *Server) classify(ctx context.Context, ownerID string, h *parser.Headers) filter.Filing {
+func (s *Server) classify(ctx context.Context, ownerID string, h *parser.Headers, body string) filter.Filing {
 	if h == nil {
 		return filter.Filing{}
 	}
-	return s.filter.File(ctx, ownerID, filter.Message{From: h.From, To: h.To, Subject: h.Subject}, h.Header)
+	return s.filter.File(ctx, ownerID, filter.Message{From: h.From, To: h.To, Subject: h.Subject, Body: body}, h.Header)
+}
+
+// storedText reads a stored message's text, for rules on the body ("" when
+// it can't be read)
+func (s *Server) storedText(filePath string) string {
+	f, err := os.Open(s.mailStore.Get(filePath))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	return parser.ArrivalText(f)
 }
 
 // handleFileEmail moves one message under Spam (email.FlagSpam), Promotions

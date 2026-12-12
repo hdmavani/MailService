@@ -12,6 +12,7 @@ import (
 	"github.com/hdmavani/MailService/internal/filter"
 	"github.com/hdmavani/MailService/internal/mailbox"
 	"github.com/hdmavani/MailService/internal/outbound"
+	"github.com/hdmavani/MailService/internal/parser"
 )
 
 // splitRecipients sorts a message's envelope into addresses on domains this
@@ -49,6 +50,11 @@ func (s *Server) deliverLocally(ctx context.Context, req *outbound.SendRequest, 
 		shown = append(shown, displayAddress(a))
 	}
 
+	// The text, for a sign-in code and for rules that test the body; the
+	// same for every recipient
+	text := parser.ArrivalText(bytes.NewReader(raw))
+	code := parser.FindCode(req.Subject, text)
+
 	for _, address := range recipients {
 		domainName := mailbox.DomainOf(address)
 		owner, err := s.mailboxRepo.OwnerOf(ctx, address)
@@ -74,10 +80,11 @@ func (s *Server) deliverLocally(ctx context.Context, req *outbound.SendRequest, 
 			ReceivedAt: time.Now(),
 			FilePath:   stored.FilePath,
 			SizeBytes:  stored.Size,
+			Code:       code,
 		}
 		// Colleagues' mail has no outside headers to judge; the reader's
 		// block list and rules apply
-		filing := s.filter.File(ctx, owner, filter.Message{From: received.Sender, To: shown, Subject: req.Subject}, nil)
+		filing := s.filter.File(ctx, owner, filter.Message{From: received.Sender, To: shown, Subject: req.Subject, Body: text}, nil)
 		received.Flags = append([]string{}, filing.Flags...)
 		if err := s.emailRepo.Insert(ctx, received); err != nil {
 			if rmErr := s.mailStore.Delete(stored.FilePath); rmErr != nil {

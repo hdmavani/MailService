@@ -18,6 +18,7 @@ func (s *Server) SetWebhooks(w *webhook.Service) { s.webhooks = w }
 // mailStored is called once arriving mail (inbound or local delivery) is
 // stored and recorded. A webhook problem never fails the delivery.
 func (s *Server) mailStored(ctx context.Context, e *email.Email) {
+	s.events.mailArrived(e)
 	if s.webhooks == nil {
 		return
 	}

@@ -137,6 +137,10 @@ restart.
   [DEPLOY.md](./DEPLOY.md#upgrading-from-a-release-with-a-separate-dashboard-service).
 - **Signed out on every action:** the browser is blocking the session cookie, or the site is reached
   over plain HTTP on one page and HTTPS on another. Always use the `https://` address.
+- **New mail only shows up every 30 seconds, not at once:** something between the browser and maild
+  holds back the live connection (`/api/events`). With nginx, use the `location /` block from
+  [`nginx.conf.example`](../backend/configs/nginx.conf.example) (`proxy_buffering off`). Mail still
+  arrives; the dashboard just finds it on its regular check.
 - **The API answers from another web address:** it won't. MailService sends no CORS headers, by
   design; only the dashboard maild serves can use the API from a browser. Scripts use
   [agent tokens](./AGENT_ACCESS.md).

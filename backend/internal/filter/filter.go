@@ -25,7 +25,8 @@ const (
 // Filter files arriving mail for the account that will read it
 type Filter struct {
 	Blocks *Blocklist
-	Rules  *RuleStore // nil: no rules
+	Rules  *RuleStore    // nil: no rules
+	Server *ServerBlocks // the admins' server-wide block list; nil: none
 }
 
 // Filing is what an arriving message gets: Flags when it is stored, and
@@ -44,7 +45,8 @@ type mark struct {
 }
 
 // File decides where arriving mail goes for the account ownerID: a blocked
-// sender's mail goes under Spam and nothing else applies; otherwise the
+// sender's mail, or mail on the server-wide block list, goes under Spam and
+// nothing else applies; otherwise the
 // headers file it (header may be nil, see Flags) and then the reader's
 // rules, which can also file it anywhere, the inbox included. Mail no one
 // holds yet ("") is read by admins, so every active admin's rules apply to
@@ -60,6 +62,9 @@ func (f *Filter) File(ctx context.Context, ownerID string, m Message, header mai
 		if blocked, err := f.Blocks.Blocked(ctx, ownerID, SenderAddress(m.From)); err == nil && blocked {
 			return Filing{Flags: []string{FlagSpam}}
 		}
+	}
+	if f.Server.Blocked(ctx, m) {
+		return Filing{Flags: []string{FlagSpam}}
 	}
 	fl := Filing{Flags: categoryFlags(header), rules: f.Rules}
 	if f.Rules == nil {
