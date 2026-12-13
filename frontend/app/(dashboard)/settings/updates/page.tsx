@@ -214,6 +214,11 @@ export default function UpdatesPage() {
                         </span>
                     </span>
                 </label>
+                {!status.supported && status.reason && (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                        Can&apos;t be turned on here yet: {status.reason}
+                    </p>
+                )}
             </Section>
         </div>
     );

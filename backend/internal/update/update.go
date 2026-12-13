@@ -212,7 +212,7 @@ func (s *Service) support() (updaterConf, string) {
 	}
 	c, err := s.conf()
 	if err != nil {
-		return updaterConf{}, "The updater isn't set up on this server. Run sudo mailservice-update once over SSH (or install.sh again); after that, updates can be installed from here."
+		return updaterConf{}, "The updater isn't set up on this server yet. Run sudo mailservice-update once over SSH (it needs a release with dashboard updates, v1.2.0 or later, to be out); after that, updates can be installed from here."
 	}
 	return c, ""
 }
