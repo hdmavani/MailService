@@ -854,3 +854,50 @@ export const BrandingAPI = {
   setBackground: (file: Blob) => json<Branding>("/api/admin/branding/background", { method: "PUT", body: file }),
   removeBackground: () => done("/api/admin/branding/background", { method: "DELETE" }),
 };
+
+// Which version of MailService the server runs (everyone signed in)
+export const AboutAPI = {
+  get: () => json<{ version: string }>("/api/about"),
+};
+
+// New releases, for admins: maild asks the root updater on the server to
+// install them (Settings → Updates)
+export interface UpdateRelease {
+  version: string;
+  name: string;
+  notes: string;
+  url: string;
+  published_at: string;
+  installable: boolean;
+  problem?: string;
+}
+
+export interface UpdateJob {
+  state: "requested" | "running" | "succeeded" | "failed";
+  from?: string;
+  to?: string;
+  message?: string;
+  started_at?: string;
+  finished_at?: string;
+  log?: string;
+}
+
+export interface UpdateStatus {
+  current: string;
+  supported: boolean;
+  reason?: string;
+  can_check: boolean;
+  auto: boolean;
+  latest?: UpdateRelease;
+  checked_at?: string;
+  check_error?: string;
+  update_available: boolean;
+  job?: UpdateJob;
+}
+
+export const UpdatesAPI = {
+  status: () => json<UpdateStatus>("/api/admin/update"),
+  check: () => json<UpdateStatus>("/api/admin/update/check", { method: "POST" }),
+  install: (version: string) => json<UpdateStatus>("/api/admin/update/install", { method: "POST", json: { version } }),
+  setAuto: (auto: boolean) => json<UpdateStatus>("/api/admin/update/auto", { method: "PUT", json: { auto } }),
+};

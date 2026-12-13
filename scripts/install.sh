@@ -4,9 +4,10 @@
 #
 #   curl -fsSL https://github.com/hdmavani/MailService/releases/latest/download/install.sh | sudo sh
 #
-# Run it again, or run `sudo mailservice-update`, to upgrade to the latest
-# release. Pick a version with MAILSERVICE_VERSION=v1.2.3 (or `-s -- --version
-# v1.2.3` when piping into sh).
+# Run it again, run `sudo mailservice-update`, or click Update in the
+# dashboard (Settings > Updates) to upgrade to the latest release. Pick a
+# version with MAILSERVICE_VERSION=v1.2.3 (or `-s -- --version v1.2.3` when
+# piping into sh).
 #
 # A fresh install creates the mailservice user, the directories, a config with
 # a new signing secret, the systemd service and the first admin (printed once).
@@ -27,6 +28,10 @@ BACKUPS=/var/backups/mailservice
 CONFIG="$ETC/maild.yaml"
 UNIT=/etc/systemd/system/maild.service
 UPDATER=/usr/local/sbin/mailservice-update
+# Where maild asks for an update (it may write only under $DATA) and where
+# the updater reports back (root-owned; maild reads it)
+UPDATE_REQUEST=$DATA/update-request
+UPDATE_STATE=/var/lib/mailservice-update
 SERVICE_USER=mailservice
 
 say() { printf '==> %s\n' "$*"; }
@@ -37,12 +42,14 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) [ $# -ge 2 ] || die "--version needs a value, e.g. --version v0.2.0"; VERSION="$2"; shift 2 ;;
     --version=*) VERSION="${1#--version=}"; shift ;;
-    -h|--help) sed -n '2,17p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" 2>/dev/null || true; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
 
 # --- Checks -----------------------------------------------------------------
+
+printf '%s\n' "$REPO" | grep -Eqx '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' || die "not a GitHub repository: $REPO"
 
 [ "$(uname -s)" = Linux ] || die "MailService runs on Linux; see docs/DEPLOY.md"
 [ "$(id -u)" -eq 0 ] || die "run as root, e.g. curl -fsSL ... | sudo sh"
@@ -120,17 +127,182 @@ healthy() {
   return 1
 }
 
+# The updater: `sudo mailservice-update` over SSH, and the same script run by
+# systemd when an admin clicks Update in the dashboard (Settings > Updates).
+# maild runs unprivileged and never replaces itself: it writes a version
+# number into $UPDATE_REQUEST, mailservice-update.path notices it and runs
+# `mailservice-update --from-dashboard` as root, which reports back in
+# $UPDATE_STATE (root-owned, readable by maild).
 install_updater() {
-  cat >"$UPDATER" <<EOF
-#!/bin/sh
-# Upgrades MailService to the latest release (or MAILSERVICE_VERSION=vX.Y.Z)
+  install -d -o root -g "$SERVICE_USER" -m 750 "$UPDATE_STATE"
+  printf 'repo=%s\nrequest=%s\n' "$REPO" "$UPDATE_REQUEST" >"$UPDATE_STATE/updater.conf.new"
+  chown root:"$SERVICE_USER" "$UPDATE_STATE/updater.conf.new"
+  chmod 640 "$UPDATE_STATE/updater.conf.new"
+  mv -f "$UPDATE_STATE/updater.conf.new" "$UPDATE_STATE/updater.conf"
+
+  # Written beside it and moved into place, so a copy of the updater that is
+  # running right now (it runs this script) keeps reading its own file
+  {
+    printf '#!/bin/sh\n'
+    printf "REPO='%s'\nOPT='%s'\nREQUEST='%s'\nSTATE='%s'\nSERVICE_USER='%s'\n" \
+      "$REPO" "$OPT" "$UPDATE_REQUEST" "$UPDATE_STATE" "$SERVICE_USER"
+    cat <<'UPDATER'
+# Upgrades MailService to the latest release, or to the one named with
+# --version vX.Y.Z (or MAILSERVICE_VERSION=vX.Y.Z). It downloads that
+# release's install.sh, checks it against the release's SHA256SUMS and runs
+# it; install.sh verifies the build the same way, backs up mail.db and the
+# config, restarts maild and puts the previous version back if the new one
+# doesn't answer /health.
+#
+# With --from-dashboard (run by mailservice-update.path) it installs the
+# release an admin asked for in the dashboard. maild runs unprivileged and
+# only writes a version number into $REQUEST; that number is all this
+# trusts, and only a release newer than the installed one, from $REPO, is
+# installed. What happened goes to $STATE for the dashboard to show.
 set -eu
-script=\$(mktemp)
-trap 'rm -f "\$script"' EXIT
-curl -fsSL -o "\$script" "https://github.com/$REPO/releases/latest/download/install.sh"
-MAILSERVICE_REPO="$REPO" sh "\$script" "\$@"
+umask 027
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+is_version() { printf '%s\n' "$1" | grep -Eqx 'v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}'; }
+
+installed() {
+  if [ -L "$OPT/current" ]; then basename "$(readlink "$OPT/current")"; fi
+}
+
+latest() {
+  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
+    die "can't reach GitHub to find the latest release"
+  echo "${url##*/}"
+}
+
+# Downloads the installer of release $1, checks it and runs it
+upgrade_to() {
+  version=$1
+  is_version "$version" || die "not a release version: $version"
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  base="https://github.com/$REPO/releases/download/$version"
+  say "Downloading the installer of MailService $version"
+  curl -fsSL -o "$work/install.sh" "$base/install.sh" || die "no install.sh in release $version"
+  curl -fsSL -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "no SHA256SUMS in release $version"
+  (cd "$work" && grep ' install.sh$' SHA256SUMS | sha256sum --check --status) ||
+    die "checksum mismatch for the installer of $version; not installing"
+  MAILSERVICE_REPO="$REPO" MAILSERVICE_VERSION="$version" sh "$work/install.sh"
+}
+
+# Writes the dashboard's view of the job: its state and a message
+record() {
+  {
+    printf 'state=%s\n' "$1"
+    printf 'from=%s\n' "$from"
+    printf 'to=%s\n' "$want"
+    printf 'started=%s\n' "$started"
+    if [ "$1" != running ]; then printf 'finished=%s\n' "$(date +%s)"; fi
+    printf 'message=%s\n' "$2"
+  } >"$STATE/status.new"
+  chgrp "$SERVICE_USER" "$STATE/status.new"
+  chmod 640 "$STATE/status.new"
+  mv -f "$STATE/status.new" "$STATE/status"
+}
+
+from_dashboard() {
+  if [ ! -e "$REQUEST" ] && [ ! -L "$REQUEST" ]; then
+    exit 0
+  fi
+  # Only a plain file, and only its first line; a link is never followed
+  want=""
+  if [ -f "$REQUEST" ] && [ ! -L "$REQUEST" ]; then
+    want=$(head -c 64 "$REQUEST" | head -n 1 | tr -d ' \t\r')
+  fi
+  rm -f "$REQUEST"
+  from=$(installed)
+  started=$(date +%s)
+
+  if ! is_version "$want"; then
+    want=""
+    record failed "The update request didn't name a release version"
+    exit 0
+  fi
+  if [ -n "$lock_busy" ]; then
+    record failed "Another update was already running on the server; try again when it's done"
+    exit 0
+  fi
+  newest=$(printf '%s\n%s\n' "$from" "$want" | sort -V | tail -n 1)
+  if [ "$want" = "$from" ] || [ "$newest" != "$want" ]; then
+    record failed "$want isn't newer than the installed $from"
+    exit 0
+  fi
+
+  record running "Installing $want"
+  log="$STATE/last.log"
+  if (upgrade_to "$want") >"$log" 2>&1; then
+    result=succeeded
+    message="Updated to $want"
+  else
+    result=failed
+    message=$(grep '^error: ' "$log" | tail -n 1 | cut -c 8-300)
+    message=${message:-"The installer stopped; see the log below"}
+  fi
+  chgrp "$SERVICE_USER" "$log"
+  chmod 640 "$log"
+  record "$result" "$message"
+  exit 0
+}
+
+[ "$(id -u)" -eq 0 ] || die "run as root: sudo mailservice-update"
+
+# One update at a time, whoever started it
+lock_busy=""
+exec 9>"$STATE/lock"
+if command -v flock >/dev/null 2>&1 && ! flock -n 9; then
+  lock_busy=1
+fi
+
+version="${MAILSERVICE_VERSION:-latest}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from-dashboard) from_dashboard ;;
+    --version) [ $# -ge 2 ] || die "--version needs a value, e.g. --version v1.2.0"; version="$2"; shift 2 ;;
+    --version=*) version="${1#--version=}"; shift ;;
+    -h|--help) sed -n '7,18p' "$0"; exit 0 ;;
+    *) die "unknown option: $1" ;;
+  esac
+done
+
+[ -z "$lock_busy" ] || die "another update is running"
+if [ "$version" = latest ]; then
+  version=$(latest)
+fi
+upgrade_to "$version"
+UPDATER
+  } >"$UPDATER.new"
+  chmod 755 "$UPDATER.new"
+  mv -f "$UPDATER.new" "$UPDATER"
+
+  cat >/etc/systemd/system/mailservice-update.service <<EOF
+[Unit]
+Description=Install the MailService update asked for in the dashboard
+
+[Service]
+Type=oneshot
+ExecStart=$UPDATER --from-dashboard
+TimeoutStartSec=15min
 EOF
-  chmod 755 "$UPDATER"
+  cat >/etc/systemd/system/mailservice-update.path <<EOF
+[Unit]
+Description=Watch for MailService updates asked for in the dashboard
+
+[Path]
+PathExists=$UPDATE_REQUEST
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now mailservice-update.path >/dev/null 2>&1 ||
+    warn "couldn't start mailservice-update.path; the dashboard can't install updates until it runs"
 }
 
 # Gives the config a key for encrypting saved Cloudflare tokens when it has

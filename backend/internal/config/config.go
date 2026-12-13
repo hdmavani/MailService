@@ -22,6 +22,17 @@ type Config struct {
 	Cloudflare CloudflareConfig `yaml:"cloudflare"`
 	// Backup sets up the daily database snapshot
 	Backup BackupConfig `yaml:"backup"`
+	// Update is where the dashboard's Updates page finds the updater
+	Update UpdateConfig `yaml:"update"`
+}
+
+// UpdateConfig defines installing new releases from the dashboard
+// (Settings -> Updates). maild never replaces itself: it writes a request
+// that the root updater installed by install.sh picks up
+// (mailservice-update.path), and reads that updater's state from StateDir.
+type UpdateConfig struct {
+	StateDir string `yaml:"state_dir"` // default /var/lib/mailservice-update
+	Disabled bool   `yaml:"disabled"`  // show the version only, no checks or installs
 }
 
 // BackupConfig defines the daily database snapshot. maild writes it next to

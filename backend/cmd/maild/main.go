@@ -30,6 +30,7 @@ import (
 	"github.com/hdmavani/MailService/internal/signature"
 	"github.com/hdmavani/MailService/internal/tag"
 	"github.com/hdmavani/MailService/internal/templates"
+	"github.com/hdmavani/MailService/internal/update"
 	"github.com/hdmavani/MailService/internal/user"
 	"github.com/hdmavani/MailService/internal/webhook"
 	"github.com/hdmavani/MailService/internal/webui"
@@ -234,6 +235,11 @@ func main() {
 	}, log.Logger)
 	go indexer.Run(outboxCtx)
 	go hooks.Run(outboxCtx)
+
+	// The installed version, and new releases installed by the root updater
+	updater := update.New(version, cfg.Update.StateDir, cfg.Update.Disabled, settingsRepo, log.Logger)
+	server.SetUpdater(updater)
+	go updater.RunAuto(outboxCtx)
 
 	// Start HTTP server in goroutine
 	serverErr := make(chan error, 1)

@@ -170,7 +170,7 @@ See the [Admin guide](./ADMIN_GUIDE.md#accounts-and-addresses) for how addresses
 
 - Everyday use: [User guide](./USER_GUIDE.md)
 - Phones: the Android app downloads from **Settings → Mobile app**. See [Mobile apps](../mobile/README.md)
-- Upgrades: `sudo mailservice-update`. See [Admin guide: upgrades](./ADMIN_GUIDE.md#upgrading)
+- Upgrades: **Settings → Updates** in the dashboard, or `sudo mailservice-update`. See [Admin guide: upgrades](./ADMIN_GUIDE.md#upgrading)
 - Backups: maild copies the database daily. Read [Admin guide: backups](./ADMIN_GUIDE.md#backups)
   and keep a copy of `/etc/mailservice/maild.yaml` somewhere safe
 

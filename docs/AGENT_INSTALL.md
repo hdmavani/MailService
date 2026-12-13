@@ -203,7 +203,7 @@ Finish with a short report to the operator:
 - version installed (`/opt/mailservice/current/bin/maild -version`), the dashboard URL;
 - results of the checks in Steps 2, 3 and 5;
 - what is still theirs to do (Step 4 items not done yet);
-- how to upgrade later: `sudo mailservice-update`;
+- how to upgrade later: **Settings → Updates** in the dashboard (or automatic updates there), or `sudo mailservice-update`;
 - where things are: config `/etc/mailservice/maild.yaml`, data `/var/lib/mailservice`,
   backups `/var/backups/mailservice`, log `/var/lib/mailservice/maild.log`
   (startup failures: `sudo journalctl -u maild`);

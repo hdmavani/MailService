@@ -164,6 +164,20 @@ restart.
 - **Lost the authenticator app:** use a recovery code. Without one, an admin turns off two-step
   sign-in for your account. See [Admin guide](./ADMIN_GUIDE.md#when-someone-is-locked-out).
 
+## Updating from the dashboard
+
+**Settings → Updates** says why it can't install when it can't:
+
+- *The updater isn't set up on this server*: the server was installed before dashboard updates
+  existed. Run `sudo mailservice-update` once over SSH.
+- *The updater hasn't picked up the request*: `mailservice-update.path` isn't running. Check
+  `systemctl status mailservice-update.path`, then `sudo systemctl enable --now mailservice-update.path`.
+- *Couldn't reach GitHub*: the server must be able to open `https://api.github.com` (checks) and
+  `https://github.com` (downloads).
+- *The update didn't go through*: the message and the updater's output are on the page, and in
+  `sudo journalctl -u mailservice-update`. A failed update leaves the previous version running with
+  its database; the backup it took is in `/var/backups/mailservice/`.
+
 ## Still stuck?
 
 Search or open an issue at <https://github.com/hdmavani/MailService/issues>. Include the version

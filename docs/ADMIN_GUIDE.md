@@ -156,12 +156,31 @@ check runs every hour. Scheduled mail is never deleted this way.
 
 ## Upgrading
 
+Everyone signed in sees the installed version at the bottom of the Settings list. Admins update
+from **Settings → Updates**: it shows the latest release on GitHub with its notes, and
+**Update to vX.Y.Z** installs it. The server backs up the database and config, installs the new
+version and restarts; the page reconnects by itself, and if the new version doesn't start the old
+one is put back and the page shows why, with the updater's output.
+
+**Install new releases automatically** has the server look for a release every 6 hours and install
+it once it has been out for a day. A release that fails to install isn't tried again on its own.
+
+maild itself never installs anything: it runs as an unprivileged user. It writes the version an
+admin picked into `/var/lib/mailservice/update-request`, and `mailservice-update.path` (a systemd
+unit `install.sh` sets up) runs `mailservice-update --from-dashboard` as root. That only accepts a
+release number newer than the installed one, checks the release's installer against its
+`SHA256SUMS`, and the installer checks the build the same way before anything is replaced. The
+result goes to `/var/lib/mailservice-update/` for the page to show.
+
+Servers installed before dashboard updates existed (v1.1.0 and older) need one update over SSH
+first; after that the Updates page can install new releases:
+
 ```bash
 sudo mailservice-update                                  # to the latest release
 sudo MAILSERVICE_VERSION=v1.2.3 mailservice-update       # to a specific one
 ```
 
-It stops maild, saves the database and config in `/var/backups/mailservice/<date>/`, switches to the
+Over SSH it does the same thing. It stops maild, saves the database and config in `/var/backups/mailservice/<date>/`, switches to the
 new version and starts it. If the new version doesn't answer within 30 seconds, it puts the old
 version and database back. Upgrades only go forward: new versions change the database at startup,
 and an older version can't read it afterwards. Release notes are on the

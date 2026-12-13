@@ -105,7 +105,9 @@ prints `{"status":"ok"}`. Hand the printed admin password to the operator privat
 at [Step 5](#5-nginx-and-tls) and [Step 7](#7-add-the-mail-domain). An existing
 `/etc/mailservice/maild.yaml` is kept as it is.
 
-It also installs `/usr/local/sbin/mailservice-update` for upgrades (see [Upgrade](#upgrade)).
+It also installs `/usr/local/sbin/mailservice-update` for upgrades, and the
+`mailservice-update.path` unit that lets admins install releases from **Settings → Updates**
+(see [Upgrade](#upgrade)).
 
 ## Fresh install
 
@@ -403,8 +405,26 @@ sudo MAILSERVICE_VERSION=$VERSION mailservice-update     # a specific version
 It stops maild, copies `mail.db` (with its `-wal`/`-shm` files) and `maild.yaml` to
 `/var/backups/mailservice/<stamp>/`, switches `current` to the new release and starts it. If the
 new version doesn't answer `/health` within 30 seconds, it puts the previous release and database
-back and exits with an error. Running it while already on that version does nothing. To upgrade
-by hand instead:
+back and exits with an error. Running it while already on that version does nothing.
+
+Admins can do the same from the dashboard (**Settings → Updates**, with an optional
+**Install new releases automatically**). maild only writes the chosen version into
+`/var/lib/mailservice/update-request`; `mailservice-update.path` starts
+`mailservice-update.service`, which runs `mailservice-update --from-dashboard` as root. It installs
+only a release newer than the current one from the repository `install.sh` was given, verifies the
+installer against the release's `SHA256SUMS`, and writes the outcome and output to
+`/var/lib/mailservice-update/` (`status`, `last.log`). Check it with:
+
+```bash
+systemctl status mailservice-update.path                  # check: active (waiting)
+sudo journalctl -u mailservice-update -n 50               # the last dashboard update
+cat /var/lib/mailservice-update/status                    # what the dashboard shows
+```
+
+A server installed with v1.1.0 or older gets these units on its next `sudo mailservice-update`.
+Set `update.disabled: true` in `maild.yaml` to keep updates to SSH only.
+
+To upgrade by hand instead:
 
 ```bash
 stamp=$(date +%Y%m%d-%H%M%S); dest=/var/backups/mailservice/$stamp

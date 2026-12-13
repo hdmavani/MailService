@@ -76,6 +76,13 @@ can't be read without it. Keep a copy apart from your backups.
 | `keep` | `7` | How many daily copies to keep |
 | `disabled` | `false` | `true` turns daily copies off |
 
+### `update`
+
+| Key | Default | What it does |
+|---|---|---|
+| `state_dir` | `/var/lib/mailservice-update` | Where the root updater set up by `install.sh` reports what it did, and where maild finds its settings (`updater.conf`) |
+| `disabled` | `false` | `true` keeps the version on show but turns off checking GitHub and installing from **Settings → Updates** |
+
 ### `web`
 
 | Key | Default | What it does |

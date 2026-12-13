@@ -25,6 +25,14 @@ database:
 #   keep: 7
 #   disabled: false
 
+# Updates from the dashboard (Settings → Updates). install.sh sets up a root
+# updater that installs a release when an admin asks for one; maild only
+# writes the request and reads the updater's state from state_dir. Set
+# disabled to show the version without checking GitHub or installing.
+# update:
+#   state_dir: "/var/lib/mailservice-update"
+#   disabled: false
+
 # Security Configuration
 security:
   # Cloudflare IP ranges (IPv4 and IPv6)

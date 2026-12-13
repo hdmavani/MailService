@@ -28,6 +28,7 @@ import (
 	"github.com/hdmavani/MailService/internal/signature"
 	"github.com/hdmavani/MailService/internal/tag"
 	"github.com/hdmavani/MailService/internal/templates"
+	"github.com/hdmavani/MailService/internal/update"
 	"github.com/hdmavani/MailService/internal/user"
 	"github.com/hdmavani/MailService/internal/webhook"
 	"github.com/hdmavani/MailService/pkg/logger"
@@ -57,6 +58,7 @@ type Server struct {
 	android       *mobileapp.Android   // the Android app offered for download, if built in
 	maintenance   *maintenance.Service // backups and retention (SetMaintenance)
 	webhooks      *webhook.Service     // endpoints told when mail arrives (SetWebhooks); nil: none
+	updater       *update.Service      // the version and updates (SetUpdater); nil: "dev", no updates
 	httpServer    *http.Server
 
 	// Open dashboards told of new mail at once (GET /api/events)
@@ -246,6 +248,8 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/api/events", s.handleEvents)
 			// The admins' announcement, shown above the mail
 			r.Get("/api/banner", s.handleGetBanner)
+			// Which version of MailService this server runs
+			r.Get("/api/about", s.handleAbout)
 
 			// Current account
 			r.Patch("/api/me", s.handleUpdateMe)
@@ -362,6 +366,12 @@ func (s *Server) Routes() http.Handler {
 
 				// Counts for the statistics page
 				r.Get("/api/admin/stats", s.handleAdminStats)
+
+				// New releases, installed by the root updater (internal/update)
+				r.Get("/api/admin/update", s.handleUpdateStatus)
+				r.Post("/api/admin/update/check", s.handleUpdateCheck)
+				r.Post("/api/admin/update/install", s.handleUpdateInstall)
+				r.Put("/api/admin/update/auto", s.handleUpdateAuto)
 
 				// The server-wide block list: matching arriving mail goes under Spam
 				r.Get("/api/admin/blocklist", s.handleListServerBlocks)

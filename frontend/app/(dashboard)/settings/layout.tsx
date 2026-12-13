@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ban, BarChart3, BookUser, Bot, DatabaseBackup, ListFilter, Palette, ShieldBan, Webhook, Download, FileText, Globe, PenLine, ShieldCheck, Smartphone, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowUpCircle, Ban, BarChart3, BookUser, Bot, DatabaseBackup, ListFilter, Palette, ShieldBan, Webhook, Download, FileText, Globe, PenLine, ShieldCheck, Smartphone, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/context/AuthContext";
+import { AboutAPI, UpdatesAPI } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface Page {
@@ -42,6 +44,7 @@ const groups: { label: string; pages: Page[] }[] = [
             { key: "stats", href: "/settings/stats", label: "Statistics", icon: BarChart3, title: "Statistics", description: "How many accounts, domains and messages the server has, mail per day, and disk use.", admin: true },
             { key: "blocklist", href: "/settings/blocklist", label: "Server block list", icon: ShieldBan, title: "Server block list", description: "Senders, subjects and text whose mail goes to Spam for everyone on this server.", admin: true },
             { key: "branding", href: "/settings/branding", label: "Branding", icon: Palette, title: "Branding", description: "The service’s name, the sign-in picture, and an announcement for everyone.", admin: true },
+            { key: "updates", href: "/settings/updates", label: "Updates", icon: ArrowUpCircle, title: "Updates", description: "The version this server runs, and installing new releases from here.", admin: true },
             { key: "backups", href: "/settings/backups", label: "Backups", icon: DatabaseBackup, title: "Backups", description: "Daily copies of the database, a full download of the server’s mail, and how long trash and spam are kept.", admin: true },
         ],
     },
@@ -50,6 +53,17 @@ const groups: { label: string; pages: Page[] }[] = [
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { isAdmin } = useAuth();
+    // The version the server runs, shown to everyone below the list; admins
+    // also see when a newer release is out (from maild's last check)
+    const [version, setVersion] = useState("");
+    const [updateReady, setUpdateReady] = useState(false);
+    useEffect(() => {
+        AboutAPI.get().then((a) => setVersion(a.version)).catch(() => {});
+    }, []);
+    useEffect(() => {
+        if (!isAdmin) return;
+        UpdatesAPI.status().then((s) => setUpdateReady(s.update_available)).catch(() => {});
+    }, [isAdmin, pathname]);
 
     const visible = groups
         .map((g) => ({ ...g, pages: g.pages.filter((p) => !p.admin || isAdmin) }))
@@ -88,12 +102,20 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                                         >
                                             <page.icon className={cn("h-4 w-4", current && "text-brand")} />
                                             {page.label}
+                                            {page.key === "updates" && updateReady && (
+                                                <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-label="Update available" />
+                                            )}
                                         </Link>
                                     );
                                 })}
                             </div>
                         ))}
                     </nav>
+                    {version && (
+                        <p className="mt-2 px-2 text-[11px] text-muted-foreground/80 md:mt-6">
+                            MailService <span className="font-mono">{version}</span>
+                        </p>
+                    )}
                 </aside>
 
                 <main className="min-w-0 flex-1">

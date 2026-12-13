@@ -30,8 +30,9 @@ front, add your domain in the dashboard and let it set up Cloudflare for you. Th
 
 Using an AI agent such as Claude Code? Give it **[docs/AGENT_INSTALL.md](./docs/AGENT_INSTALL.md)**.
 
-Upgrade later with `sudo mailservice-update`. It backs up first, and goes back to the previous
-version on its own if the new one doesn't start.
+Upgrade later from the dashboard (**Settings → Updates**, or turn on automatic updates) or with
+`sudo mailservice-update`. Either way it backs up first, and goes back to the previous version on
+its own if the new one doesn't start.
 
 ## What you need
 
