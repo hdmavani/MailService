@@ -1,7 +1,8 @@
 name: Release
 
-# Push a version tag to publish a GitHub Release:
-#   git tag v1.2.3 && git push origin v1.2.3
+# Builds a release when a version tag is pushed, and leaves it as a draft for
+# scripts/release.sh to sign and publish (run it on the maintainer's computer:
+# scripts/release.sh v1.2.3 tags, waits for this, signs and publishes).
 # A tag with a hyphen (v1.3.0-rc.1) is published as a pre-release.
 on:
   push:
@@ -201,5 +202,9 @@ jobs:
           shopt -s nullglob # no .apk when the signing secrets aren't set
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          # A draft: servers and releases/latest never see it. The maintainer
+          # signs SHA256SUMS with the release key, which is never in GitHub,
+          # and publishes it with scripts/release.sh; servers refuse a
+          # release without that signature.
           gh release create "$TAG" dist/*.tar.gz dist/*.apk dist/install.sh dist/SHA256SUMS \
-            --title "$TAG" --generate-notes --verify-tag $prerelease
+            --title "$TAG" --generate-notes --verify-tag --draft $prerelease

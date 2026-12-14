@@ -95,3 +95,4 @@ jobs:
         run: |
           sh -n scripts/install.sh
           shellcheck -s sh scripts/install.sh
+          shellcheck scripts/release.sh

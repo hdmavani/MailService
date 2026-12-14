@@ -168,9 +168,13 @@ it once it has been out for a day. A release that fails to install isn't tried a
 maild itself never installs anything: it runs as an unprivileged user. It writes the version an
 admin picked into `/var/lib/mailservice/update-request`, and `mailservice-update.path` (a systemd
 unit `install.sh` sets up) runs `mailservice-update --from-dashboard` as root. That only accepts a
-release number newer than the installed one, checks the release's installer against its
-`SHA256SUMS`, and the installer checks the build the same way before anything is replaced. The
-result goes to `/var/lib/mailservice-update/` for the page to show.
+release number newer than the installed one and checks that the release is signed with the
+MailService release key, which is kept off GitHub: a release that isn't signed, or was changed
+after signing, is refused, so a stolen GitHub account can't push an update to your server. It
+then checks the release's installer against the signed `SHA256SUMS`, and the installer checks the
+build the same way before anything is replaced. The result goes to `/var/lib/mailservice-update/`
+for the page to show. Releases from v1.3.0 are signed; servers on v1.2.0 or older start checking
+signatures once they are on v1.3.0.
 
 Servers installed before dashboard updates existed (v1.1.0 and older) need one update over SSH
 first; after that the Updates page can install new releases:

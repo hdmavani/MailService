@@ -117,19 +117,21 @@ and a debug APK, and an iOS simulator build.
 
 ## Releases (maintainers)
 
-Push a version tag:
+On the computer that holds the release key (`~/.ssh/mailservice-release`):
 
 ```bash
-git tag v1.2.3 && git push origin v1.2.3     # v1.3.0-rc.1 style tags become pre-releases
+scripts/release.sh v1.2.3     # v1.3.0-rc.1 style tags become pre-releases
 ```
 
-[`release.yml`](../.github/workflows/release.yml) runs the CI checks, builds the dashboard once,
-embeds it in static `maild` binaries for linux/amd64 and linux/arm64, and publishes a GitHub Release
-with:
+It tags `origin/main` and pushes the tag; [`release.yml`](../.github/workflows/release.yml) runs
+the CI checks, builds the dashboard once, embeds it in static `maild` binaries for linux/amd64 and
+linux/arm64, and creates a draft GitHub Release; the script then signs its `SHA256SUMS` and
+publishes it (see [DEPLOY.md](./DEPLOY.md#publishing-a-release-maintainers)). The release has:
 
 - `mailservice-<version>-linux-<arch>.tar.gz`: `bin/` (maild, create-admin, import-eml), the example
   configs, the Worker, `DEPLOY.md` and `AGENT_INSTALL.md`;
-- `SHA256SUMS`;
+- `SHA256SUMS` and `SHA256SUMS.sig`, its signature with the release key; servers install nothing
+  whose signature doesn't check out with `RELEASE_KEYS` in `scripts/install.sh`;
 - `install.sh`, so `releases/latest/download/install.sh` is always the newest installer;
 - `MailService-<version>.apk`, when the repository has the Android signing secrets
   (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`; see

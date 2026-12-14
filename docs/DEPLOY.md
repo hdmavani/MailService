@@ -126,13 +126,20 @@ sudo install -d -m 700 /var/backups/mailservice
 #### A. Install from a release
 
 Each release has `mailservice-<version>-linux-<arch>.tar.gz` (maild with the dashboard built in,
-create-admin, example configs, the Worker) and `SHA256SUMS`.
+create-admin, example configs, the Worker), `SHA256SUMS` and, from v1.3.0, `SHA256SUMS.sig`: a
+signature over `SHA256SUMS` made with the maintainer's release key, which is never on GitHub.
+The public key is `RELEASE_KEYS` near the top of `scripts/install.sh`.
 
 ```bash
 cd "$(mktemp -d)"
 base="https://github.com/$REPO/releases/download/$VERSION"
 curl -fLO "$base/mailservice-$VERSION-linux-$ARCH.tar.gz"
 curl -fLO "$base/SHA256SUMS"
+curl -fLO "$base/SHA256SUMS.sig"
+# The release key, from install.sh (one line per key)
+curl -fsSL "$base/install.sh" | sed -n "s/^RELEASE_KEYS='\(.*\)'$/mailservice-release namespaces=\"mailservice-release\" \1/p" >allowed_signers
+ssh-keygen -Y verify -f allowed_signers -I mailservice-release -n mailservice-release \
+  -s SHA256SUMS.sig <SHA256SUMS                    # must print Good "mailservice-release" signature
 sha256sum --check --ignore-missing SHA256SUMS     # must print OK
 
 sudo tar -xzf "mailservice-$VERSION-linux-$ARCH.tar.gz" -C /opt/mailservice/releases
@@ -411,8 +418,10 @@ Admins can do the same from the dashboard (**Settings → Updates**, with an opt
 **Install new releases automatically**). maild only writes the chosen version into
 `/var/lib/mailservice/update-request`; `mailservice-update.path` starts
 `mailservice-update.service`, which runs `mailservice-update --from-dashboard` as root. It installs
-only a release newer than the current one from the repository `install.sh` was given, verifies the
-installer against the release's `SHA256SUMS`, and writes the outcome and output to
+only a release newer than the current one from the repository `install.sh` was given, checks the
+signature of the release's `SHA256SUMS` with the release key it already has (`RELEASE_KEYS`, put
+there by the installer that installed it; never a key that comes with the download), verifies the
+installer and the build against it, and writes the outcome and output to
 `/var/lib/mailservice-update/` (`status`, `last.log`). Check it with:
 
 ```bash
@@ -422,6 +431,10 @@ cat /var/lib/mailservice-update/status                    # what the dashboard s
 ```
 
 A server installed with v1.1.0 or older gets these units on its next `sudo mailservice-update`.
+Releases from v1.3.0 are signed. The updater of v1.2.0 and older checks only `SHA256SUMS`, so the
+step to v1.3.0 is the last one that isn't signature-checked; it installs the updater that refuses
+unsigned releases from then on. `install.sh` and the updater need `ssh-keygen` (OpenSSH 8.1 or
+later, in `openssh-client`) to check signatures.
 Set `update.disabled: true` in `maild.yaml` to keep updates to SSH only.
 
 To upgrade by hand instead:
@@ -520,16 +533,32 @@ migrations only go forward. Ask the operator before restoring over a running ser
 
 ## Publishing a release (maintainers)
 
-`.github/workflows/release.yml` builds and publishes everything above when a version tag is pushed:
+Releases are signed on the maintainer's computer, the only place the release key
+(`~/.ssh/mailservice-release`, an OpenSSH ed25519 key) is kept. From there, one command does it all:
 
 ```bash
-git tag v1.2.3 && git push origin v1.2.3     # v1.3.0-rc.1 style tags become pre-releases
+scripts/release.sh v1.2.3     # v1.3.0-rc.1 style tags become pre-releases
 ```
 
-It runs the CI checks, builds the dashboard once as static files, embeds it in static `maild`
-binaries for linux/amd64 and linux/arm64 (with `create-admin`), and attaches the archives and
-`SHA256SUMS` to a GitHub Release with generated notes, together with `scripts/install.sh` as
-`install.sh`, so `releases/latest/download/install.sh` is always the newest installer.
+It tags `origin/main` and pushes the tag. `.github/workflows/release.yml` then runs the CI checks,
+builds the dashboard once as static files, embeds it in static `maild` binaries for linux/amd64
+and linux/arm64 (with `create-admin`), and attaches the archives and `SHA256SUMS` to a **draft**
+GitHub Release with generated notes, together with `scripts/install.sh` as `install.sh`. A draft
+is invisible to servers and to `releases/latest`. The script waits for it, checks that its
+`install.sh` is byte for byte `scripts/install.sh` at the tag and that `SHA256SUMS` covers every
+file, signs `SHA256SUMS` (`ssh-keygen -Y sign`, namespace `mailservice-release`), uploads
+`SHA256SUMS.sig` and publishes the release, so `releases/latest/download/install.sh` is always the
+newest installer. It needs `gh` signed in to GitHub. Run it again to finish a release it didn't.
+
+Servers install only releases whose signature checks out with `RELEASE_KEYS` in their
+`install.sh`, so someone with access to the GitHub account can't push an update to them: a
+release they publish or change has no valid signature. They could still change the code on
+`main`, so look over what is going into a release before signing it.
+
+Changing the key: add the new public key as a second line of `RELEASE_KEYS`, release and sign with
+the old key, then remove the old line in a later release. If the key is lost, servers can't take
+updates from the dashboard any more; sign releases with a new key and update each server once by
+hand with the newest `install.sh` (`curl ... | sudo sh`), which brings the new key.
 
 When the repository has the Android signing secrets (`ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`; see `mobile/README.md`), the release also

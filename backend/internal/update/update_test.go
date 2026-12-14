@@ -55,6 +55,7 @@ func newFixture(t *testing.T, current string, withUpdater bool) *fixture {
 			{"name": "mailservice-v1.2.0-linux-amd64.tar.gz"},
 			{"name": "mailservice-v1.2.0-linux-arm64.tar.gz"},
 			{"name": "SHA256SUMS"},
+			{"name": "SHA256SUMS.sig"},
 			{"name": "install.sh"},
 		},
 	}
@@ -209,6 +210,24 @@ func TestReleaseWithoutThisBuild(t *testing.T) {
 	}
 	if _, err := f.svc.Install(ctx, "v1.2.0"); !errors.Is(err, ErrNoBuild) {
 		t.Errorf("install = %v", err)
+	}
+
+	// A release nobody signed is never installed
+	f.svc.arch = "amd64"
+	f.release["assets"] = []map[string]string{
+		{"name": "mailservice-v1.2.0-linux-amd64.tar.gz"},
+		{"name": "SHA256SUMS"},
+		{"name": "install.sh"},
+	}
+	st, err = f.svc.Check(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Latest.Installable || !strings.Contains(st.Latest.Problem, "SHA256SUMS.sig") {
+		t.Errorf("unsigned latest = %+v", st.Latest)
+	}
+	if _, err := f.svc.Install(ctx, "v1.2.0"); !errors.Is(err, ErrNoBuild) {
+		t.Errorf("unsigned install = %v", err)
 	}
 
 	// Pre-releases and odd tags are never offered

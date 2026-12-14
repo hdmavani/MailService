@@ -2,11 +2,19 @@
 // ones on GitHub and asks the root updater to install them (Settings ->
 // Updates).
 //
+// Releases are signed: the maintainer signs each release's SHA256SUMS with a
+// key kept off GitHub (scripts/release.sh) and uploads SHA256SUMS.sig. The
+// root updater checks that signature against the public keys install.sh
+// gave it before anything runs, so a release changed or published by
+// someone with access to the GitHub account is refused. maild only offers
+// releases that carry a signature; checking it is the updater's job.
+//
 // maild runs as an unprivileged, sandboxed user and never replaces itself.
 // install.sh sets up a root updater instead: /usr/local/sbin/mailservice-update
 // and a systemd path unit that starts it when maild writes a request file
 // holding nothing but a version number. The updater checks that number,
-// downloads that release, verifies it against the release's SHA256SUMS, backs
+// downloads that release, checks the signature of its SHA256SUMS and the
+// files against it, backs
 // up the database and config, switches to it, restarts maild and puts the old
 // version back if the new one doesn't answer /health. It writes what happened
 // to its state folder (root-owned, readable by maild), which this package
@@ -63,7 +71,7 @@ var (
 	ErrNotNewer    = errors.New("that release isn't newer than the installed version")
 	ErrUnknown     = errors.New("that isn't the latest release; check for updates first")
 	ErrBusy        = errors.New("an update is already under way")
-	ErrNoBuild     = errors.New("that release has no build for this server")
+	ErrNoBuild     = errors.New("that release can't be installed here: it has no build for this server or isn't signed")
 )
 
 var (
@@ -91,7 +99,7 @@ type Release struct {
 	URL         string    `json:"url"`   // its page on GitHub
 	PublishedAt time.Time `json:"published_at"`
 	// Installable is false when the release lacks this server's build, its
-	// SHA256SUMS or its installer; Problem says which
+	// SHA256SUMS, their signature or its installer; Problem says which
 	Installable bool   `json:"installable"`
 	Problem     string `json:"problem,omitempty"`
 }
@@ -364,6 +372,10 @@ func (s *Service) fetchLatest(ctx context.Context, repo string) (*Release, error
 			rel.Problem = fmt.Sprintf("This release has no %s, so it can't be installed and verified here.", need)
 			break
 		}
+	}
+	if rel.Installable && !have["SHA256SUMS.sig"] {
+		rel.Installable = false
+		rel.Problem = "This release isn't signed with the MailService release key (it has no SHA256SUMS.sig), so it won't be installed."
 	}
 	return rel, nil
 }

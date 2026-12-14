@@ -15,8 +15,19 @@
 # release and starts it again; if the new version doesn't come up healthy, it
 # puts the previous version and database back.
 #
+# Every release is signed: its SHA256SUMS carries a signature made with the
+# maintainer's release key, which never leaves the maintainer's computer. This
+# script and the updater it installs refuse a release whose signature doesn't
+# check out with the key below, so a release changed or published by anyone
+# else, even with access to the GitHub account, is never installed.
+#
 # It never touches nginx, TLS, DNS or Cloudflare: see docs/DEPLOY.md.
 set -eu
+
+# The public keys releases are signed with (OpenSSH ed25519, one per line;
+# scripts/release.sh signs with the matching private key). A new key is added
+# here, released and signed with the old one, before the old one is removed.
+RELEASE_KEYS='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOSuPODMi3dSU0kkf8K/wXwC6J4fJueBfIDPHnVz88A mailservice-release'
 
 REPO="${MAILSERVICE_REPO:-hdmavani/MailService}"
 VERSION="${MAILSERVICE_VERSION:-latest}"
@@ -42,7 +53,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) [ $# -ge 2 ] || die "--version needs a value, e.g. --version v0.2.0"; VERSION="$2"; shift 2 ;;
     --version=*) VERSION="${1#--version=}"; shift ;;
-    -h|--help) sed -n '2,18p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" 2>/dev/null || true; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -54,7 +65,7 @@ printf '%s\n' "$REPO" | grep -Eqx '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' || die "not 
 [ "$(uname -s)" = Linux ] || die "MailService runs on Linux; see docs/DEPLOY.md"
 [ "$(id -u)" -eq 0 ] || die "run as root, e.g. curl -fsSL ... | sudo sh"
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
-for tool in curl tar sha256sum openssl; do
+for tool in curl tar sha256sum openssl ssh-keygen; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool is required (install it with your package manager)"
 done
 
@@ -94,9 +105,32 @@ trap 'rm -rf "$tmp"' EXIT
 name="mailservice-$VERSION-linux-$ARCH"
 base="https://github.com/$REPO/releases/download/$VERSION"
 
+# Checks $1/SHA256SUMS against its signature $1/SHA256SUMS.sig
+verify_signature() {
+  printf '%s\n' "$RELEASE_KEYS" | while IFS= read -r key; do
+    if [ -n "$key" ]; then
+      printf 'mailservice-release namespaces="mailservice-release" %s\n' "$key"
+    fi
+  done >"$1/allowed_signers"
+  ssh-keygen -Y verify -f "$1/allowed_signers" -I mailservice-release -n mailservice-release \
+    -s "$1/SHA256SUMS.sig" <"$1/SHA256SUMS" >/dev/null 2>&1
+}
+
+# The updater hands over the SHA256SUMS it already checked, so both use the
+# same file; run by hand, this downloads it
+if [ -n "${MAILSERVICE_RELEASE_DIR:-}" ] && [ -f "$MAILSERVICE_RELEASE_DIR/SHA256SUMS" ] &&
+  [ -f "$MAILSERVICE_RELEASE_DIR/SHA256SUMS.sig" ]; then
+  cp "$MAILSERVICE_RELEASE_DIR/SHA256SUMS" "$MAILSERVICE_RELEASE_DIR/SHA256SUMS.sig" "$tmp/"
+else
+  curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "no SHA256SUMS in release $VERSION"
+  curl -fsSL -o "$tmp/SHA256SUMS.sig" "$base/SHA256SUMS.sig" ||
+    die "release $VERSION isn't signed (no SHA256SUMS.sig); not installing. Releases before v1.3.0 aren't signed: install one with its own install.sh"
+fi
+verify_signature "$tmp" ||
+  die "the signature of release $VERSION doesn't match the MailService release key; not installing (it needs ssh-keygen from OpenSSH 8.1 or later)"
+
 say "Downloading MailService $VERSION ($ARCH)"
 curl -fsSL -o "$tmp/$name.tar.gz" "$base/$name.tar.gz" || die "no $name.tar.gz in release $VERSION"
-curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "no SHA256SUMS in release $VERSION"
 (cd "$tmp" && grep " $name.tar.gz\$" SHA256SUMS | sha256sum --check --status) ||
   die "checksum mismatch for $name.tar.gz; not installing"
 
@@ -144,13 +178,15 @@ install_updater() {
   # running right now (it runs this script) keeps reading its own file
   {
     printf '#!/bin/sh\n'
-    printf "REPO='%s'\nOPT='%s'\nREQUEST='%s'\nSTATE='%s'\nSERVICE_USER='%s'\n" \
-      "$REPO" "$OPT" "$UPDATE_REQUEST" "$UPDATE_STATE" "$SERVICE_USER"
+    printf "REPO='%s'\nOPT='%s'\nREQUEST='%s'\nSTATE='%s'\nSERVICE_USER='%s'\nRELEASE_KEYS='%s'\n" \
+      "$REPO" "$OPT" "$UPDATE_REQUEST" "$UPDATE_STATE" "$SERVICE_USER" "$RELEASE_KEYS"
     cat <<'UPDATER'
 # Upgrades MailService to the latest release, or to the one named with
 # --version vX.Y.Z (or MAILSERVICE_VERSION=vX.Y.Z). It downloads that
-# release's install.sh, checks it against the release's SHA256SUMS and runs
-# it; install.sh verifies the build the same way, backs up mail.db and the
+# release's SHA256SUMS and checks its signature against RELEASE_KEYS above,
+# the release keys this server already trusts (never ones that come with the
+# download), then checks the release's install.sh against it and runs it.
+# install.sh verifies the build the same way, backs up mail.db and the
 # config, restarts maild and puts the previous version back if the new one
 # doesn't answer /health.
 #
@@ -185,11 +221,29 @@ upgrade_to() {
   trap 'rm -rf "$work"' EXIT
   base="https://github.com/$REPO/releases/download/$version"
   say "Downloading the installer of MailService $version"
-  curl -fsSL -o "$work/install.sh" "$base/install.sh" || die "no install.sh in release $version"
   curl -fsSL -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "no SHA256SUMS in release $version"
+  curl -fsSL -o "$work/SHA256SUMS.sig" "$base/SHA256SUMS.sig" ||
+    die "release $version isn't signed (no SHA256SUMS.sig); not installing"
+  verify_signature "$work" ||
+    die "the signature of release $version doesn't match the MailService release key; not installing"
+  say "Release $version is signed with the MailService release key"
+  curl -fsSL -o "$work/install.sh" "$base/install.sh" || die "no install.sh in release $version"
   (cd "$work" && grep ' install.sh$' SHA256SUMS | sha256sum --check --status) ||
     die "checksum mismatch for the installer of $version; not installing"
-  MAILSERVICE_REPO="$REPO" MAILSERVICE_VERSION="$version" sh "$work/install.sh"
+  MAILSERVICE_REPO="$REPO" MAILSERVICE_VERSION="$version" MAILSERVICE_RELEASE_DIR="$work" sh "$work/install.sh"
+}
+
+# Checks $1/SHA256SUMS against its signature $1/SHA256SUMS.sig, with the
+# keys in RELEASE_KEYS only
+verify_signature() {
+  command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is required to check release signatures (install openssh-client)"
+  printf '%s\n' "$RELEASE_KEYS" | while IFS= read -r key; do
+    if [ -n "$key" ]; then
+      printf 'mailservice-release namespaces="mailservice-release" %s\n' "$key"
+    fi
+  done >"$1/allowed_signers"
+  ssh-keygen -Y verify -f "$1/allowed_signers" -I mailservice-release -n mailservice-release \
+    -s "$1/SHA256SUMS.sig" <"$1/SHA256SUMS" >/dev/null 2>&1
 }
 
 # Writes the dashboard's view of the job: its state and a message
@@ -266,7 +320,7 @@ while [ $# -gt 0 ]; do
     --from-dashboard) from_dashboard ;;
     --version) [ $# -ge 2 ] || die "--version needs a value, e.g. --version v1.2.0"; version="$2"; shift 2 ;;
     --version=*) version="${1#--version=}"; shift ;;
-    -h|--help) sed -n '7,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '8,21p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
