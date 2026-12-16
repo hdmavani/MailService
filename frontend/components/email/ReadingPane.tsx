@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import PostalMime, { type Address, type Attachment, type Email as ParsedEmail } from "postal-mime"
 import { inlineImages, mailboxOf } from "@/lib/parsedMail"
 import {
@@ -89,6 +89,40 @@ function identityFor(email: Email): string {
 // Reply (or Edit draft) leads in the brand color; delete is red
 const primaryAction = "bg-brand/10 text-brand hover:bg-brand/15 hover:text-brand"
 const dangerAction = "text-destructive hover:bg-destructive/10 hover:text-destructive"
+
+// A toolbar action: icon and a short name. The name hides when the pane is
+// too narrow for it (.mv-tool-label in globals.css); the tooltip and the
+// accessible name always carry the full description.
+function ToolButton({
+    icon,
+    label,
+    title,
+    onClick,
+    className,
+    wide,
+}: {
+    icon: ReactNode
+    label: string
+    title: string
+    onClick: () => void
+    className?: string
+    // Name it only in a wide pane (secondary actions)
+    wide?: boolean
+}) {
+    return (
+        <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClick}
+            title={title}
+            aria-label={title}
+            className={cn("h-7 min-w-7 px-1.5 text-muted-foreground", className)}
+        >
+            {icon}
+            <span className={cn("mv-tool-label pr-0.5", wide && "mv-tool-label-wide")}>{label}</span>
+        </Button>
+    )
+}
 
 export function ReadingPane({
     emailId,
@@ -328,7 +362,7 @@ export function ReadingPane({
 
     return (
         <div className="flex h-full flex-col">
-            <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2.5">
+            <div className="mv-toolbar flex h-12 shrink-0 items-center justify-between gap-2 border-b px-2.5">
                 <div className="flex items-center gap-0.5">
                     <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onClose} aria-label="Back to list">
                         <ArrowLeft />
@@ -355,51 +389,40 @@ export function ReadingPane({
                     {/* Filing actions, grouped; each takes its own color on hover */}
                     {folder !== "sent" && folder !== "drafts" && folder !== "scheduled" && (
                         <div className="ml-1.5 flex items-center rounded-md border p-0.5">
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => onToggleRead(email.id, !read)}
+                            <ToolButton
+                                icon={read ? <Mail /> : <MailOpen />}
+                                label={read ? "Unread" : "Read"}
                                 title={read ? "Mark as unread" : "Mark as read"}
-                                aria-label={read ? "Mark as unread" : "Mark as read"}
-                                className="h-7 w-7 text-muted-foreground hover:bg-brand/10 hover:text-brand"
-                            >
-                                {read ? <Mail /> : <MailOpen />}
-                            </Button>
+                                onClick={() => onToggleRead(email.id, !read)}
+                                className="hover:bg-brand/10 hover:text-brand"
+                            />
                             {(folder === "inbox" || folder === "promotions") && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    onClick={act("archive")}
+                                <ToolButton
+                                    icon={<Archive />}
+                                    label="Archive"
                                     title="Archive"
-                                    aria-label="Archive"
-                                    className="h-7 w-7 text-muted-foreground hover:bg-success/10 hover:text-success"
-                                >
-                                    <Archive />
-                                </Button>
+                                    onClick={act("archive")}
+                                    className="hover:bg-success/10 hover:text-success"
+                                />
                             )}
                             {folder === "promotions" && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    onClick={act("inbox")}
+                                <ToolButton
+                                    icon={<Inbox />}
+                                    label="Inbox"
                                     title="Not a promotion: move to inbox"
-                                    aria-label="Move to inbox"
-                                    className="h-7 w-7 text-muted-foreground hover:bg-brand/10 hover:text-brand"
-                                >
-                                    <Inbox />
-                                </Button>
+                                    onClick={act("inbox")}
+                                    className="hover:bg-brand/10 hover:text-brand"
+                                    wide
+                                />
                             )}
                             {(folder === "inbox" || folder === "promotions" || folder === "archive") && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    onClick={act("spam")}
+                                <ToolButton
+                                    icon={<ShieldAlert />}
+                                    label="Spam"
                                     title="Report spam"
-                                    aria-label="Report spam"
-                                    className="h-7 w-7 text-muted-foreground hover:bg-warning/10 hover:text-warning"
-                                >
-                                    <ShieldAlert />
-                                </Button>
+                                    onClick={act("spam")}
+                                    className="hover:bg-warning/10 hover:text-warning"
+                                />
                             )}
                             {folder === "spam" && (
                                 <Button
@@ -426,16 +449,13 @@ export function ReadingPane({
                                 </Button>
                             )}
                             {from.address && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    onClick={() => setBlocking(true)}
+                                <ToolButton
+                                    icon={<Ban />}
+                                    label="Block"
                                     title={`Block ${from.address}`}
-                                    aria-label="Block sender"
-                                    className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                    <Ban />
-                                </Button>
+                                    onClick={() => setBlocking(true)}
+                                    className="hover:bg-destructive/10 hover:text-destructive"
+                                />
                             )}
                         </div>
                     )}
@@ -443,36 +463,16 @@ export function ReadingPane({
 
                 {/* Print, source and download, then delete on its own past a divider so it isn't hit by mistake */}
                 <div className="flex items-center gap-1">
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={print}
-                        title="Print (Ctrl+P)"
-                        aria-label="Print"
-                        className="text-muted-foreground hover:text-foreground"
-                    >
-                        <Printer />
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
+                    <ToolButton icon={<Printer />} label="Print" title="Print (Ctrl+P)" onClick={print} className="hover:text-foreground" wide />
+                    <ToolButton
+                        icon={<FileCode2 />}
+                        label="Original"
+                        title="View original (headers and raw source)"
                         onClick={() => setShowOriginal(true)}
-                        title="View original"
-                        aria-label="View original"
-                        className="text-muted-foreground hover:text-foreground"
-                    >
-                        <FileCode2 />
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={download}
-                        title="Download .eml"
-                        aria-label="Download .eml"
-                        className="text-muted-foreground hover:text-foreground"
-                    >
-                        <Download />
-                    </Button>
+                        className="hover:text-foreground"
+                        wide
+                    />
+                    <ToolButton icon={<Download />} label="Download" title="Download .eml" onClick={download} className="hover:text-foreground" wide />
                     <span className="mx-1 h-5 w-px bg-border" aria-hidden />
                     {folder === "trash" ? (
                         <Button variant="ghost" size="sm" onClick={act("destroy")} className={dangerAction}>

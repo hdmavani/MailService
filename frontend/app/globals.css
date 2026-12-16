@@ -130,3 +130,28 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* The reading pane's toolbar names its actions when there is room for the
+   names, and falls back to icons with tooltips when the pane is narrow. The
+   filing actions (read, archive, spam, block) get their names first; print,
+   original, download and promotions' move to inbox only when the pane is
+   wide. The widths fit the longest toolbar (Promotions) at each step. */
+.mv-toolbar {
+    container-type: inline-size;
+}
+.mv-tool-label {
+    display: none;
+}
+@container (min-width: 616px) {
+    .mv-tool-label {
+        display: inline;
+    }
+    .mv-tool-label.mv-tool-label-wide {
+        display: none;
+    }
+}
+@container (min-width: 840px) {
+    .mv-tool-label.mv-tool-label-wide {
+        display: inline;
+    }
+}
