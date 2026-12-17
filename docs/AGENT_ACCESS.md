@@ -10,6 +10,8 @@ nginx / Cloudflare ──► maild  POST /api/mcp   (MCP, Streamable HTTP)
                               /api/emails…    (REST, scoped)
 ```
 
+To have Claude sort arriving mail by topic and pass each message to a finance, legal or support agent, run the [mail router](../agents/mail-router/README.md): it uses a token like this one.
+
 Nothing new has to be deployed. The endpoint is part of `maild` and is served under `/api`, which nginx already proxies.
 
 ## Create a token

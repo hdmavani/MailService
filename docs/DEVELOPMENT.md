@@ -95,6 +95,9 @@ npm run build
 cd ..
 node --check worker/index.js
 shellcheck -s sh scripts/install.sh    # install.sh must stay POSIX sh
+
+cd agents/mail-router            # the optional topic router, its own Go module
+gofmt -l . && go vet ./... && go test ./...
 ```
 
 Changes under `mobile/` also run [`mobile.yml`](../.github/workflows/mobile.yml): Android unit tests

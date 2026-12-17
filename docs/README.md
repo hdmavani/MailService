@@ -28,6 +28,7 @@ Pick the guide that matches what you want to do. Each one stands on its own.
 | [Mobile apps](../mobile/README.md) | You want MailService on Android or iOS |
 | [Agent access](./AGENT_ACCESS.md) | You want an AI agent or a script to read, draft or send your mail |
 | [Webhooks](./WEBHOOKS.md) | You want your own service told when mail arrives |
+| [Mail router agent](../agents/mail-router/README.md) | You want Claude to sort arriving mail by topic (finance, legal, support...) and hand each message to that topic's agent |
 
 ## Working on the code
 

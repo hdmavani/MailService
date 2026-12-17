@@ -1,0 +1,69 @@
+# mail-router configuration. Copy to router.yaml and edit.
+# Secrets never go in this file: each *_env key names the environment
+# variable that holds one.
+
+mailservice:
+  # Your dashboard's address
+  url: https://mail.example.com
+  # An agent token (Settings -> Agent access) with mail:read and mail:modify.
+  # It acts for the account that created it, so the router sees that
+  # account's mail only.
+  token_env: MAILSERVICE_TOKEN
+
+# Webhook mode: MailService calls https://<public address>/webhook when mail
+# arrives (Settings -> Webhooks). Put nginx or similar in front of this port:
+# MailService only calls https URLs on public hosts.
+listen: 127.0.0.1:8090
+webhook_secret_env: MAILSERVICE_WEBHOOK_SECRET   # the webhook's whsec_ secret
+
+# Polling mode: list the inbox every so often instead (or as well).
+# Remove `listen` to use polling alone.
+# poll_interval: 2m
+
+# Which folders are routed. Mail MailService already filed under spam or
+# trash is left alone.
+folders: [inbox]
+
+claude:
+  api_key_env: ANTHROPIC_API_KEY
+  model: claude-opus-5-5
+  effort: low            # sorting is quick work; raise it if topics are hard to tell apart
+  max_body_chars: 20000  # how much of each message Claude reads
+
+# Messages Claude is less sure about than this are treated as "other"
+min_confidence: 0.5
+
+state_file: /var/lib/mail-router/state.json
+
+# Each topic: what belongs there (Claude reads the description), which
+# details to pull out for its agent, the tag put on the message in
+# MailService, and where the agent is. A topic with no agent is only tagged.
+# Mail that fits no topic is "other" and is left as it is.
+topics:
+  - name: finance
+    description: >-
+      Invoices, bills, receipts, payment requests and confirmations, bank or
+      card statements, refunds, payroll, expenses and tax documents.
+    details: [vendor, amount, currency, due_date, invoice_number, action_needed]
+    tag_color: green
+    agent:
+      url: https://finance-agent.example.com/handoff
+      secret_env: FINANCE_AGENT_SECRET
+
+  - name: legal
+    description: >-
+      Contracts, NDAs, terms changes, legal notices, compliance requests and
+      anything from lawyers or courts.
+    details: [counterparty, document_type, deadline, action_needed]
+    tag_color: purple
+    agent:
+      url: https://legal-agent.example.com/handoff
+      secret_env: LEGAL_AGENT_SECRET
+
+  - name: support
+    description: >-
+      Customers asking for help, reporting a problem or complaining about a
+      product or order.
+    details: [customer, order_number, problem, urgency]
+    tag_color: orange
+    # No agent yet: these are only tagged "Support"

@@ -48,6 +48,38 @@ jobs:
           go build -o /dev/null ./cmd/maild
           go build -o /dev/null ./cmd/create-admin
 
+  mail-router:
+    name: Mail router agent (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agents/mail-router
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agents/mail-router/go.mod
+          cache-dependency-path: agents/mail-router/go.sum
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"; echo "$unformatted"; exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build -o /dev/null .
+
   frontend:
     name: Frontend (Next.js)
     runs-on: ubuntu-latest

@@ -77,6 +77,7 @@ mail-service/
 ├── frontend/           # Next.js Dashboard (static export, embedded in maild)
 ├── mobile/             # Native apps: android/ (Kotlin, Compose), ios/ (Swift, SwiftUI); see mobile/README.md
 ├── worker/             # Cloudflare Email Worker
+├── agents/mail-router/ # Optional Claude topic router beside maild (own go.mod); uses only the public API
 └── scripts/            # build.sh (one binary) and deployment scripts
 ```
 
@@ -158,6 +159,7 @@ go test ./internal/inbound/...
 
 ### CI and releases
 - `.github/workflows/ci.yml` runs on pushes and PRs: gofmt, go vet, go test, frontend typecheck and static export build, Worker syntax check
+- `agents/mail-router` is a separate Go module (Anthropic Go SDK, Go 1.25) that maild never imports: it hears of mail by webhook or polling, classifies it with Claude into configured topics, tags it with an `mvat_` token (mail:read, mail:modify) and POSTs a signed `email.routed` handoff to each topic's agent. CI runs its gofmt, vet and tests in the `mail-router` job. Keep AI out of maild itself
 - `.github/workflows/mobile.yml` runs when `mobile/` changes: Android unit tests and debug APK (uploaded as an artifact), and an unsigned iOS simulator build on macOS. `mobile/android` builds with `./gradlew assembleDebug` (JDK 17+, Android SDK 36); `ApiIntegrationTest` runs the app's API client against a live maild when `MAILD_TEST_URL`, `MAILD_TEST_USER` and `MAILD_TEST_PASSWORD` are set
 - `.github/workflows/release.yml` runs on a `v*.*.*` tag: same checks, builds the dashboard export once and (with the Android signing secrets) the signed APK, embeds them in static linux/amd64 + arm64 `maild` builds (`SKIP_WEB=1 scripts/build.sh`), and attaches those archives, the APK and `SHA256SUMS` to a **draft** GitHub Release. Releases are signed off GitHub: `scripts/release.sh vX.Y.Z`, run on the maintainer's Mac where the key `~/.ssh/mailservice-release` lives, pushes the tag, waits for the draft, checks its `install.sh` equals the tag's, signs `SHA256SUMS` (`ssh-keygen -Y sign -n mailservice-release`), uploads `SHA256SUMS.sig` and publishes. The public key is `RELEASE_KEYS` in `scripts/install.sh`; never put the private key in GitHub secrets
 - The dashboard always calls `/api` on its own origin; `npm run dev` proxies `/api` and `/health` to `MAILD_URL` (default `http://localhost:9876`)

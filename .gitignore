@@ -84,3 +84,8 @@ feedback/
 
 # Local knowledge-graph tooling (graphify): generated, machine-specific
 graphify-out/
+
+# mail-router
+/agents/mail-router/router.yaml
+/agents/mail-router/mail-router
+/agents/mail-router/*state*.json
