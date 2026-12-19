@@ -20,9 +20,12 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/Button"
 import { escapeHtml, type PrintBody } from "@/lib/print"
 
-// Emails are designed for light backgrounds, so HTML bodies always render on paper
+// Emails are designed for light backgrounds, so HTML bodies always render on paper.
+// The frame grows to its content and never scrolls up or down itself; otherwise
+// the wheel over a message would scroll the frame instead of the reading pane.
 const FRAME_CSS = `
 html,body{margin:0;background:#fff;color:#0a0a0a}
+html{overflow-y:hidden}
 body{padding:20px;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
 img{max-width:100%;height:auto}
 table{max-width:100%}
@@ -68,7 +71,13 @@ function HtmlFrame({ html, allowRemote, frameRef, onLoad, onLink }: {
         const measure = () => {
             const d = frame.contentDocument
             if (!d?.body) return
-            setHeight(Math.max(d.body.scrollHeight, d.documentElement.scrollHeight))
+            // Round up and count a horizontal scrollbar (a wide email in a
+            // narrow pane), so the frame never has height of its own to
+            // scroll: the wheel over the message then always scrolls the pane
+            const root = d.documentElement
+            const content = Math.max(d.body.scrollHeight, root.scrollHeight, root.getBoundingClientRect().height)
+            const scrollbar = Math.max(0, (frame.contentWindow?.innerHeight ?? 0) - root.clientHeight)
+            setHeight(Math.ceil(content) + scrollbar)
             if (!observer) {
                 observer = new ResizeObserver(measure)
                 observer.observe(d.body)
